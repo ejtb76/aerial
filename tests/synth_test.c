@@ -247,6 +247,53 @@ int main(void)
             }
         }
     }
+    /* 8. chords and ORDER: SCALE MIN7 (14) on A2, SPAN 1, every step playing. AIR: every note a tone of A min7. UP:
+     * A C E G A, again; DOWN the other way; UP/DN up and back without the ends twice */
+    synth_defaults(&pt);
+    for (int k = 0; k < (int)NSLOT; k++)
+        pt.slot[k][SL_SRC] = 0;
+    pt.slot[0][SL_SRC] = 1 + S_TRAFFIC; pt.slot[0][SL_DST] = D_PITCH; pt.slot[0][SL_AMT] = 100; pt.slot[0][SL_SMOOTH] = 0;
+    pt.p[P_SCALE] = 14; pt.p[P_SPAN] = 1; pt.p[P_DENSITY] = 100; pt.p[P_GAP] = 0;
+    synth_root = 45.0f;
+    synth_init();
+    {
+        int32_t blk[2 * 64];
+        int bad = 0;
+        for (int k = 0; k < 300; k++) {
+            synth_air[S_TRAFFIC] = (float)rand() / (float)RAND_MAX;
+            synth_render(blk, 64, 0.5f);
+            synth_step();
+            synth_render(blk, 64, 0.5f);
+            int pc = ((synth_note - 45) % 12 + 12) % 12;
+            if (pc != 0 && pc != 3 && pc != 7 && pc != 10)
+                bad++;
+        }
+        printf("chord MIN7, ORDER AIR: %d of 300 notes outside A min7\n", bad);
+        if (bad)
+            fails++;
+        static const int UP[] = {45, 48, 52, 55, 57, 45, 48, 52, 55, 57};
+        static const int DN[] = {57, 55, 52, 48, 45, 57, 55, 52, 48, 45};
+        static const int UD[] = {45, 48, 52, 55, 57, 55, 52, 48, 45, 48};
+        const int *want[3] = {UP, DN, UD};
+        synth_air[S_TRAFFIC] = 0.0f;
+        for (int o = 1; o <= 3; o++) {
+            int ok = 1;
+            pt.p[P_ORDER] = o;
+            synth_init();
+            synth_render(blk, 64, 0.5f);
+            printf("ORDER %d:", o);
+            for (int k = 0; k < 10; k++) {
+                synth_step();
+                synth_render(blk, 64, 0.5f);
+                printf(" %d", synth_note);
+                if (synth_note != want[o - 1][k])
+                    ok = 0;
+            }
+            printf(ok ? "  (as expected)\n" : "  (expected otherwise)\n");
+            if (!ok)
+                fails++;
+        }
+    }
     printf(fails ? "FAIL (%d)\n" : "ok\n", fails);
     return fails != 0;
 }

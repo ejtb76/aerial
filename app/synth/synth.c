@@ -2,9 +2,10 @@
 /* ETHER's sound (synth.h).
  *
  * The steps: the app calls synth_step on every DIV of the clock (ours, or a MIDI clock followed). A step plays with
- * the chance DENSITY gives it (the matrix may move it). A step that plays takes the PITCH destination as it is then,
- * turns it into a degree of SCALE (0..1 of the matrix: the root up to SPAN octaves), so the voice moves only in time
- * and in key; it starts the envelope (STEP mode) and, with the chance BURST gives, a noise burst. With the chances
+ * the chance DENSITY gives it (the matrix may move it). A step that plays takes a note of SCALE (a scale, or a chord:
+ * its tones) from the root up to SPAN octaves, so the voice moves only in time and in key. Which note: ORDER AIR, the
+ * PITCH destination as it is then (0..1 over the span); UP, DOWN, UP/DN, the next tone of an arpeggio, the PITCH
+ * destination moving the whole pattern along the tones; it starts the envelope (STEP mode) and, with the chance BURST gives, a noise burst. With the chances
  * DLY THROW and REV THROW it is thrown whole into the delay or the reverb, until the next step: bursts of echo and
  * of space on single notes, over the steady part SEND gives. Any step, played or not, is a gap with the chance GAP:
  * the voice closes (5 ms ramps) until the next step, before the effects: their tails ring on in the silence.
@@ -26,14 +27,21 @@
 /* ------------------------------------------------------------- the patch --- */
 static const char *const DIV_NAME[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/8T", "1/16T"};
 const uint8_t DIV_PULSES[] = {96, 48, 24, 12, 6, 3, 8, 4};
+/* SCALE: eleven scales, then eleven chords (their tones, on the root) */
+#define SCALE_COUNT 22u
 static const char *const SCALE_NAME[] = {"MAJOR", "MINOR", "DORIAN", "PHRYGIAN", "LYDIAN", "MIXOLYD", "HARM MIN",
-                                         "PENTA MAJ", "PENTA MIN", "BLUES", "CHROMATIC"};
-static const uint8_t SCALE_N[] = {7, 7, 7, 7, 7, 7, 7, 5, 5, 6, 12};
+                                         "PENTA MAJ", "PENTA MIN", "BLUES", "CHROMATIC",
+                                         "MAJ", "MIN", "MAJ7", "MIN7", "DOM7", "SUS2", "SUS4", "ADD9", "MIN9", "DIM7",
+                                         "5TH"};
+static const uint8_t SCALE_N[] = {7, 7, 7, 7, 7, 7, 7, 5, 5, 6, 12, 3, 3, 4, 4, 4, 3, 3, 4, 5, 4, 2};
 static const uint8_t SCALE_STEP[][12] = {
     {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10},
     {0, 2, 4, 6, 7, 9, 11}, {0, 2, 4, 5, 7, 9, 10}, {0, 2, 3, 5, 7, 8, 11}, {0, 2, 4, 7, 9},
     {0, 3, 5, 7, 10},       {0, 3, 5, 6, 7, 10},    {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11},
+    {0, 4, 7}, {0, 3, 7}, {0, 4, 7, 11}, {0, 3, 7, 10}, {0, 4, 7, 10}, {0, 2, 7}, {0, 5, 7}, {0, 2, 4, 7},
+    {0, 2, 3, 7, 10}, {0, 3, 6, 9}, {0, 7},
 };
+static const char *const ORDER_NAME[] = {"AIR", "UP", "DOWN", "UP/DN"};
 static const char *const OSC_NAME[] = {"SAW>SQR", "PULSE", "FOLD", "SYNC", "FM", "SUPERSAW", "FORMANT", "PLUCK", "RING"};
 enum { OSC_SAWSQR, OSC_PULSE, OSC_FOLD, OSC_SYNC, OSC_FM, OSC_SUPER, OSC_FORMANT, OSC_PLUCK, OSC_RING, OSC_N };
 /* FORMANT: the vowels' first two formants (Hz), A E I O U; WAVE glides through them */
@@ -57,7 +65,7 @@ const char *const DST_NAME[D_N] = {"PITCH", "DENSITY", "GAP", "BURST", "CRACKLE"
 const pinfo_t P_INFO[P_N] = {
     [P_DIV] = {"DIV", 0, 7, 3, DIV_NAME},
     [P_DENSITY] = {"DENSITY", 0, 100, 50, 0},   /* the chance a step plays */
-    [P_SCALE] = {"SCALE", 0, 10, 8, SCALE_NAME},
+    [P_SCALE] = {"SCALE", 0, SCALE_COUNT - 1, 8, SCALE_NAME},
     [P_SPAN] = {"SPAN", 1, 3, 2, 0},            /* octaves the matrix's PITCH reaches */
     [P_BURST] = {"BURST", 0, 100, 25, 0},       /* the chance a playing step has a noise burst (and its level) */
     [P_GLIDE] = {"GLIDE", 0, 100, 3, 0},        /* 0 .. 3 s to a new note */
@@ -96,6 +104,7 @@ const pinfo_t P_INFO[P_N] = {
     [P_RANGE] = {"RANGE", 0, 100, 40, 0},       /* the app's: how long the air's auto-range remembers, 1 .. 120 s */
     [P_CRKDECAY] = {"CRK DECAY", 0, 100, 40, 0},   /* how fast a spike falls away: 5 .. 200 ms */
     [P_CRKSYNC] = {"CRK SYNC", 0, 2, 2, CRKSYNC_NAME},   /* spikes anywhere, or only on the clock's 1/16 or 1/32 */
+    [P_ORDER] = {"ORDER", 0, 3, 0, ORDER_NAME},   /* the notes: the matrix's PITCH, or an arpeggio up, down, up and down */
 };
 
 void synth_defaults(patch_t *pt)
@@ -184,6 +193,7 @@ static struct {
     float ss[2][2];                      /* SUPERSAW: each oscillator's two other saws' phases */
     float fm_g[2], fm_a[2], fs1[2][2], fs2[2][2];   /* FORMANT: its two band-passes' g, their 1 / (1 + g (g + k)), state */
     uint32_t kp_w, kp_exc;               /* PLUCK: the string's write place, samples of excitation left */
+    uint32_t arp_i;                      /* ORDER: the arpeggio's steps played */
     float kp_lp, kp_len, kp_damp;        /* .. its loop's low-pass, its length (samples), its damping */
     uint32_t crush_len;                  /* .. and how many frames it holds */
     int init;
@@ -205,6 +215,7 @@ void synth_init(void)
     v.init = 0;
     v.rnd_val = v.rnd_target = 0.5f;
     v.ctl_n = 0;
+    v.arp_i = 0;
     v.gate = 1.0f;
     {
         uint32_t i;
@@ -305,10 +316,23 @@ AI float ms_of(int32_t p, float lo, float ratio) { return lo * fm_powf(ratio, (f
 /* the note a step plays: x (0..1, the matrix's PITCH) to a degree of the scale over SPAN octaves above the root */
 AI float quantize(const patch_t *pt, float x)
 {
-    uint32_t sc = (uint32_t)pt->p[P_SCALE] % 11u, n = SCALE_N[sc];
-    int32_t deg = (int32_t)(fm_clampf(x, 0.0f, 1.0f) * (float)(n * (uint32_t)pt->p[P_SPAN]) + 0.5f);
-    int32_t oct = deg / (int32_t)n, d = deg % (int32_t)n;
+    uint32_t sc = (uint32_t)pt->p[P_SCALE] % SCALE_COUNT, n = SCALE_N[sc], tones = n * (uint32_t)pt->p[P_SPAN];
+    int32_t deg = (int32_t)(fm_clampf(x, 0.0f, 1.0f) * (float)tones + 0.5f), oct, d;
     float root = (float)(int32_t)(synth_root + 0.5f);
+    uint32_t ord = (uint32_t)pt->p[P_ORDER] % 4u;
+    if (ord) {                           /* an arpeggio: the next tone, the matrix's PITCH moving the pattern along */
+        uint32_t len = tones + 1u, i = v.arp_i++, pos;   /* (the root to the top's octave, both ends) */
+        if (ord == 1u)
+            pos = i % len;
+        else if (ord == 2u)
+            pos = len - 1u - i % len;
+        else {
+            uint32_t per = len > 1u ? 2u * len - 2u : 1u, k = i % per;
+            pos = k < len ? k : per - k;
+        }
+        deg = (int32_t)((pos + (uint32_t)deg) % len);
+    }
+    oct = deg / (int32_t)n, d = deg % (int32_t)n;
     return root + (float)(12 * oct + SCALE_STEP[sc][d]);
 }
 

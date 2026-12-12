@@ -1,0 +1,13 @@
+# ETHER: version 5's patch and preset (migrate_v5.txt's v5.img) read by version 6: the patch (DENSITY 50, CUTOFF 0) and the preset on key 3 (DENSITY 0) as saved, ORDER (p41) at AIR
+wait 2500
+expect p17 <45
+expect p1 50
+expect p41 0
+press SEL
+key 3 down
+key 3 up
+release SEL
+wait 300
+expect p1 <10
+expect p17 <45
+expect p41 0

@@ -94,8 +94,13 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
   on single notes.
 - **GAP:** any step, played or not, is silent with the chance GAP. The voice closes until the next step, with 5 ms
   ramps. The gap is before the effects, so the delay's and the reverb's tails ring on in the silence.
-- **SCALE:** major, minor, dorian, phrygian, lydian, mixolydian, harmonic minor, pentatonic major, pentatonic minor,
-  blues or chromatic.
+- **SCALE** (PRESETS, on any page): eleven scales (major, minor, dorian, phrygian, lydian, mixolydian, harmonic minor,
+  pentatonic major, pentatonic minor, blues, chromatic), then eleven chords (MAJ, MIN, MAJ7, MIN7, DOM7, SUS2, SUS4,
+  ADD9, MIN9, DIM7, 5TH). With a chord the notes are its tones only, and every key you press is a new chord on that
+  root: play a chord progression on the keys.
+- **ORDER:** which note a step plays. AIR: the matrix's PITCH as it is then (0 the root, a full amount the top of the
+  span). UP, DOWN, UP/DN: an arpeggio, the next tone of the scale or chord at every step that plays, over SPAN
+  octaves; the matrix's PITCH moves the whole pattern along the tones, so the air still plays it.
 - **SPAN:** 1 to 3 octaves above the root.
 - **The root:** the key you press. Key F3 gives F2, and OCT- / OCT+ move the keys an octave. The root is the scale's
   tonic and its lowest note: press A with SCALE on MINOR for A minor. A MIDI note does the same.
@@ -155,7 +160,7 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
 
 | Page | K1-K4 | SEL held + K1-K4 |
 | --- | --- | --- |
-| **STEP** | DIV, DENSITY, SCALE, SPAN | BURST, GAP, GLIDE, TEMPO |
+| **STEP** | DIV, DENSITY, ORDER, SPAN | BURST, GAP, GLIDE, TEMPO |
 | **VOICE** | OSC, WAVE, DETUNE, INTERVAL | SUB, NOISE, CRUSH, VOLUME |
 | **FILTER** | CUTOFF, RESO, TYPE, DRIVE | ENV>CUT |
 | **ENVELOPE** | MODE (DRONE, STEP), ATTACK, DECAY, FLOOR | |
@@ -164,8 +169,9 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
 | **AIR** | CHANNEL, LFO RATE, RANGE | CRACKLE, CRK DECAY, CRK SYNC |
 
 **Presets:** 27, one on each key, white and black. Hold SAVE and press a key to keep the patch there. Hold SEL and
-press a key to load it. A preset is the sound and the matrix. Loading keeps the key you play in (the root and the
-scale), the tempo and the Wi-Fi channel, so the sound changes while the music stays in key and in time. While SEL or
+press a key to load it. A preset is the sound, the matrix and the scale (or chord). Loading keeps the root (the key
+played last), the tempo and the Wi-Fi channel, so the sound and the chord change while the music stays on its root
+and in time. While SEL or
 SAVE is held, the keys that hold a preset light dim and the one loaded or saved last lights bright, and the keys set
 no root. SAVE acts on release, so a SAVE that took a key keeps nothing else. The presets are kept in the FM-1's
 flash (offsets 0xD4000 and 0xD2000) and survive a restart and an update of ETHER.
@@ -187,8 +193,8 @@ step that plays. The AIR page shows each source's reading and the audio's share 
 shows the eight sources as the matrix takes them, the envelope and the output level.
 
 ETHER keeps its patch at flash offset 0xD6000 and its Wi-Fi record at 0xD8000, apart from GABBERKIX's presets and
-settings. A patch saved by an older ETHER (version 1 to 4, before OSC) is not loaded: ETHER starts with the new
-default.
+settings. A patch and presets saved by the version before ORDER (version 5) are read and kept, with ORDER at AIR; an
+older patch (version 1 to 4, before OSC) is not loaded.
 
 # The probe (probe/)
 

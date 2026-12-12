@@ -14,7 +14,7 @@
  *   OCT- / OCT+     the keys an octave down / up
  *   PLAY            the voice on / off (a fade); after a MIDI clock's Stop, PLAY off and on runs ours again
  *   SAVE            keep the patch (it loads at power-on); SAVE held + a key: the patch kept as that key's preset (27)
- *   SEL + a key     load that key's preset: the sound and the matrix (the key, root and scale, the tempo and the channel
+ *   SEL + a key     load that key's preset: the sound, the matrix and the scale (the root, the tempo and the channel
  *                   stay as they are); SEL held + ARP takes it back
  *   REC             a marker in the computer's log (tools/ether_log.py)
  *   MIDI in         a note sets the root (USB, TRS, Bluetooth); clock, Start, Continue and Stop are followed
@@ -30,7 +30,8 @@ static patch_t patch;
 
 /* ------------------------------------------------------------ the patch kept --- */
 #define KEEP_MAGIC 0x45544831u           /* "ETH1" */
-#define KEEP_VERSION 5u                 /* (5: OSC, the oscillator's type; an older patch is not loaded) */
+#define KEEP_VERSION 6u                 /* (6: ORDER; a version 5 patch, and version 5 presets, are read and ORDER set to
+                                         * AIR; older ones are not loaded) */
 typedef struct {
     uint32_t magic;
     uint16_t version;
@@ -72,23 +73,71 @@ static void patch_check(patch_t *pt)     /* every value in its range */
 static float root_of(uint32_t key) { return 41.0f + (float)key + 12.0f * (float)octave; }   /* key 0 (F3) is F2: the
                                                                        * notes go up from the root */
 
+/* version 5's layout (before ORDER), read and turned into this one's: its parameters, ORDER at AIR, its slots */
+typedef struct {
+    int16_t p[P_N_V5];
+    int16_t slot[NSLOT][SL_N];
+} patch_v5_t;
+typedef struct {
+    uint32_t magic;
+    uint16_t version;
+    int8_t octave;
+    uint8_t root_key;
+    patch_v5_t pt;
+} keep_v5_t;
+typedef struct {
+    uint32_t magic;
+    uint16_t version;
+    uint16_t used;
+    patch_v5_t p[PRESET_HALF];
+} presets_v5_t;
+static void patch_from_v5(patch_t *d, const patch_v5_t *o)
+{
+    uint32_t i, k;
+    for (i = 0; i < P_N_V5; i++)
+        d->p[i] = o->p[i];
+    d->p[P_ORDER] = 0;
+    for (i = 0; i < NSLOT; i++)
+        for (k = 0; k < SL_N; k++)
+            d->slot[i][k] = o->slot[i][k];
+}
+static union {                           /* (a load's buffer: this version's layout or version 5's) */
+    keep_t k;
+    keep_v5_t k5;
+    presets_t ps;
+    presets_v5_t ps5;
+} ld;
+
 void app_init(void)
 {
+    int n;
     synth_defaults(&patch);
-    if (plat_store_load(OBJ_PATCH, &keep, sizeof keep) == (int)sizeof keep && keep.magic == KEEP_MAGIC &&
-        keep.version == KEEP_VERSION) {
-        patch = keep.pt;
-        octave = (int8_t)clamp(keep.octave, -2, 2);
-        root_key = (uint8_t)(keep.root_key < NKEYS ? keep.root_key : 4u);
+    n = plat_store_load(OBJ_PATCH, &ld, sizeof ld);
+    if (n == (int)sizeof ld.k && ld.k.magic == KEEP_MAGIC && ld.k.version == KEEP_VERSION) {
+        patch = ld.k.pt;
+        octave = (int8_t)clamp(ld.k.octave, -2, 2);
+        root_key = (uint8_t)(ld.k.root_key < NKEYS ? ld.k.root_key : 4u);
+    } else if (n == (int)sizeof ld.k5 && ld.k5.magic == KEEP_MAGIC && ld.k5.version == 5u) {
+        patch_from_v5(&patch, &ld.k5.pt);
+        octave = (int8_t)clamp(ld.k5.octave, -2, 2);
+        root_key = (uint8_t)(ld.k5.root_key < NKEYS ? ld.k5.root_key : 4u);
     }
     patch_check(&patch);
-    for (uint32_t h = 0; h < 2u; h++)    /* the presets (another format's, or none: empty) */
-        if (plat_store_load(h ? OBJ_PRESETS_B : OBJ_PRESETS_A, &presets[h], sizeof presets[h]) != (int)sizeof presets[h] ||
-            presets[h].magic != PRESETS_MAGIC || presets[h].version != KEEP_VERSION) {
-            presets[h].magic = PRESETS_MAGIC;
-            presets[h].version = KEEP_VERSION;
-            presets[h].used = 0;
+    for (uint32_t h = 0; h < 2u; h++) {  /* the presets (version 5's turned into this one's; another format's, none: empty) */
+        presets[h].magic = PRESETS_MAGIC;
+        presets[h].version = KEEP_VERSION;
+        presets[h].used = 0;
+        n = plat_store_load(h ? OBJ_PRESETS_B : OBJ_PRESETS_A, &ld, sizeof ld);
+        if (n == (int)sizeof ld.ps && ld.ps.magic == PRESETS_MAGIC && ld.ps.version == KEEP_VERSION) {
+            presets[h] = ld.ps;
+        } else if (n == (int)sizeof ld.ps5 && ld.ps5.magic == PRESETS_MAGIC && ld.ps5.version == 5u) {
+            presets[h].used = ld.ps5.used;
+            for (uint32_t i = 0; i < PRESET_HALF; i++)
+                patch_from_v5(&presets[h].p[i], &ld.ps5.p[i]);
         }
+        for (uint32_t i = 0; i < PRESET_HALF; i++)
+            patch_check(&presets[h].p[i]);
+    }
     synth_init();
     synth_root = root_of(root_key);
     synth_patch = &patch;
@@ -258,7 +307,7 @@ static const char *const PAGE_NAME[PG_N] = {"ETHER", "MOD MATRIX", "STEP", "VOIC
 static const int8_t PAGE_P[PG_N][8] = {   /* top row K1-K4, then SEL + K1-K4 */
     {NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE},
     {NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE},
-    {P_DIV, P_DENSITY, P_SCALE, P_SPAN, P_BURST, P_GAP, P_GLIDE, P_TEMPO},
+    {P_DIV, P_DENSITY, P_ORDER, P_SPAN, P_BURST, P_GAP, P_GLIDE, P_TEMPO},   /* (SCALE: PRESETS, on any page) */
     {P_OSC, P_WAVE, P_DETUNE, P_INTERVAL, P_SUB, P_NOISE, P_CRUSH, P_VOLUME},
     {P_CUTOFF, P_RESO, P_FTYPE, P_DRIVE, P_ENVCUT, NONE, NONE, NONE},
     {P_EMODE, P_ATTACK, P_DECAY, P_FLOOR, NONE, NONE, NONE, NONE},
@@ -482,7 +531,7 @@ static int32_t dice_in(int32_t lo, int32_t hi) { return lo + (int32_t)dice((uint
 
 /* each parameter's throw: lo .. hi; {0, 0}: never thrown (the tempo, the scale, the levels, the channel, ...) */
 static const int16_t DICE[P_N][2] = {
-    [P_DIV] = {1, 7}, [P_DENSITY] = {25, 100}, [P_SPAN] = {1, 3}, [P_BURST] = {0, 70}, [P_GAP] = {0, 30},
+    [P_DIV] = {1, 7}, [P_DENSITY] = {25, 100}, [P_SPAN] = {1, 3}, [P_ORDER] = {0, 3}, [P_BURST] = {0, 70}, [P_GAP] = {0, 30},
     [P_GLIDE] = {0, 40},
     [P_OSC] = {0, 8}, [P_WAVE] = {0, 100}, [P_DETUNE] = {0, 70}, [P_INTERVAL] = {0, 4}, [P_SUB] = {0, 80},
     [P_NOISE] = {0, 40}, [P_CRUSH] = {0, 50},
@@ -569,9 +618,9 @@ static void save_patch(void)
     }
 }
 
-/* a key with SAVE held: the patch kept as its preset; with SEL held: its preset loaded. A preset is the sound and the
- * matrix; loading keeps the key you play in (the root, which is not in the patch, and the scale), the tempo and the
- * Wi-Fi channel, so the sound changes and the music stays in key and in time */
+/* a key with SAVE held: the patch kept as its preset; with SEL held: its preset loaded. A preset is the sound, the
+ * matrix and the scale (or chord); loading keeps the root (not in the patch: the key played last), the tempo and the
+ * Wi-Fi channel, so the sound and the chord change while the music stays on its root and in time */
 static void preset_key(uint32_t k, int save)
 {
     presets_t *h = &presets[k / PRESET_HALF];
@@ -595,11 +644,10 @@ static void preset_key(uint32_t k, int save)
         return;
     }
     {
-        int16_t scale = patch.p[P_SCALE], tempo = patch.p[P_TEMPO], ch = patch.p[P_CHANNEL];
+        int16_t tempo = patch.p[P_TEMPO], ch = patch.p[P_CHANNEL];
         undo = patch;                    /* (SEL + ARP takes it back) */
         has_undo = 1;
         patch = h->p[k % PRESET_HALF];
-        patch.p[P_SCALE] = scale;
         patch.p[P_TEMPO] = tempo;
         patch.p[P_CHANNEL] = ch;
         patch_check(&patch);

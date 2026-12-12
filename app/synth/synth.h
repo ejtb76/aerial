@@ -17,6 +17,7 @@ enum {
     P_DTIME, P_DFB, P_DTHROW, P_DSEND, P_DLEVEL,
     P_RSIZE, P_RDAMP, P_RTHROW, P_RSEND, P_RLEVEL,
     P_CHANNEL, P_LFORATE, P_RANGE, P_CRKDECAY, P_CRKSYNC,
+    P_ORDER,                             /* (added last: a patch saved before it is read with ORDER at AIR) */
     P_N
 };
 /* the sources: five readings of the air (the app's, conditioned to 0..1), and three of the synth's own: an LFO, random
@@ -46,6 +47,7 @@ extern const char *const SRC_NAME[S_N + 1];   /* OFF, then the sources */
 extern const char *const DST_NAME[D_N];
 extern const uint8_t DIV_PULSES[];       /* P_DIV's pulses a step (24 a quarter note) */
 
+#define P_N_V5 (P_N - 1)                 /* the parameters a version 5 patch has (before ORDER) */
 void synth_defaults(patch_t *pt);        /* a new patch: the parameters' defaults and a matrix that moves */
 void synth_init(void);
 /* audio interrupt: n stereo frames (24-bit, as the platform's), gain the MASTER's (0..1). May be called for parts of
