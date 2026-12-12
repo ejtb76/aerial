@@ -1,0 +1,19 @@
+# ETHER: the pages (MOD MATRIX first), the default patch's sound, a root change (host simulator)
+turn SELECT 1                    # (from ETHER, the landing page, to MOD MATRIX: as the pages ran before it)
+wav steps_host.wav
+wait 3000
+expect page 1
+shot mod.png
+turn SELECT 1
+wait 600
+shot step.png
+turn SELECT 1
+wait 600
+shot voice.png
+turn SELECT 4
+wait 1500
+shot air.png
+tapkey 9
+wait 3000
+expect root 50
+wavstop

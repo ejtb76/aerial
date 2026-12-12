@@ -1,0 +1,18 @@
+# ETHER: the dice on MOD MATRIX, the undo, the VOICE page's OSC
+turn SELECT 1                    # (from ETHER, the landing page, to MOD MATRIX: as the pages ran before it)
+wait 2500
+tap ARP
+wait 800
+shot dice1.png
+press SEL
+tap ARP
+release SEL
+wait 800
+shot undo.png
+turn SELECT 2
+spin K1 3
+wait 800
+shot voice_osc.png
+tap ARP
+wait 800
+shot voice_dice.png

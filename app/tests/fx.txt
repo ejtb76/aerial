@@ -1,0 +1,17 @@
+# ETHER: the DELAY and REVERB pages, the STEP page's second row (GAP)
+turn SELECT 1                    # (from ETHER, the landing page, to MOD MATRIX: as the pages ran before it)
+wav fx.wav
+wait 3000
+turn SELECT 5
+wait 800
+shot delay.png
+turn SELECT 1
+wait 800
+shot reverb.png
+turn SELECT -5
+press SEL
+wait 800
+shot step_sel.png
+release SEL
+wait 4000
+wavstop

@@ -1,0 +1,984 @@
+# ETHER's clock: ours at 110 BPM in 1/8, then a MIDI clock at 125 BPM followed, its Stop, PLAY back to ours
+wait 2000
+expect ext 0
+expect pulses >80
+wait 6000
+# 8 s at 110 BPM, 24 pulses a beat: ~352 pulses, ~29 steps of 1/8
+expect pulses >340
+expect pulses <365
+midi FA 0 0
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+midi F8 0 0
+wait 20
+expect ext 1
+expect pulses >800
+expect pulses <860
+shot ext.png
+midi FC 0 0
+wait 100
+shot stop.png
+wait 1500
+expect pulses <860
+tap PLAY
+wait 300
+tap PLAY
+wait 2000
+expect ext 0
+shot ours.png

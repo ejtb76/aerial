@@ -1,0 +1,15 @@
+# ETHER probe's build settings (fm1-base's tools/build.py, through ./build.sh)
+name = "ETHER_PROBE"           # the probe (see README): ether_probe.fwsc
+id_prefix = "FM-1_8199"        # the probe's own identity: dev FM-1_819900 (within ETHER's 819)
+usb_manufacturer = "ETHER"
+usb_product = "ETHER PROBE FM-1"
+vendored = ["hw/"]             # hw/radio_probe.h: the probe's own register reads (an app's hardware code outside the BSP)
+ble = true                     # the radio: the own Bluetooth stack starts it
+ble_stack = "own"
+ble_central = true             # the scanner, which the probe parks on one frequency
+wifi = true
+wifi_stack = "own"             # fm1-base's own Wi-Fi: the probe takes the receiver's frames itself
+usb_audio_in = false           # (Wi-Fi needs the RAM)
+usb_audio_out = false
+licence = "GPL-3.0-only"
+author = "Presethead"

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "ether",
+  "name": "ETHER",
+  "author": "Presethead",
+  "license": "GPL-3.0-only",
+  "hardware": {
+    "models": ["FM-1"],
+    "flash": ["856014", "B36014"],
+    "features": ["bluetooth-midi", "wifi", "screen-reader"]
+  }
+}

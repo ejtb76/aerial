@@ -1,0 +1,39 @@
+# the level as the resonance rises (it should stay steady): the matrix off, no detune, no effects
+turn SELECT 4
+spin K1 -10
+turn ALGO 1
+spin K1 -10
+turn ALGO 1
+spin K1 -10
+turn ALGO 1
+spin K1 -10
+turn ALGO 1
+spin K1 -10
+turn ALGO 1
+spin K1 -10
+turn SELECT -4
+spin K2 -100
+turn SELECT 3
+spin K3 -100
+spin K4 -100
+turn SELECT -2
+spin K2 -100
+wait 2000
+wav reso0.wav
+wait 2000
+wavstop
+spin K2 50
+wait 1500
+wav reso50.wav
+wait 2000
+wavstop
+spin K2 40
+wait 1500
+wav reso90.wav
+wait 2000
+wavstop
+spin K2 10
+wait 1500
+wav reso100.wav
+wait 2000
+wavstop

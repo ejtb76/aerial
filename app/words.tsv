@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# ETHER probe: the screen's text <TAB> what a screen reader says (fm1-reader)
+# url: https://ejtb76.github.io/ether/words/
+ETHER	ether
+BT	Bluetooth
+WIFI	wifi
+MHZ	megahertz
+CH	channel
+RSSI	signal
+ADV/S	advertisements a second
+AGC	A G C
+CCA	C C A

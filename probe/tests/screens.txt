@@ -1,0 +1,27 @@
+# ETHER probe: each source's screen, the sweep, a marker (host simulator)
+wait 3000
+shot bt.png
+turn K1 39
+wait 1500
+shot bt_tuned.png
+tap ARP
+wait 6000
+shot bt_sweep.png
+tap ARP
+turn ALGO 1
+wait 5000
+expect mode 1
+shot wifi.png
+turn ALGO 1
+key 3 down 100
+wait 1000
+key 3 up
+turn K1 3
+wait 1500
+expect mode 2
+shot keys.png
+tap REC
+tap PLAY
+wait 500
+expect marker 1
+shot keys_marker.png

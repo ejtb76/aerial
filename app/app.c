@@ -1,0 +1,1089 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* ETHER (see app.h): the pages, the controls, the patch kept, the clock, and the air (air.c) handed to the sound
+ * (synth/).
+ *
+ *   SELECT          the page: ETHER (the landing page, a landscape of the sound), MOD MATRIX, STEP, VOICE, FILTER,
+ *                   ENVELOPE, DELAY, REVERB, AIR
+ *   K1-K4           the page's top row; SEL held + K1-K4 its second row
+ *   ALGORITHM       MOD MATRIX: the slot (1-8)
+ *   PRESETS         the scale, on any page
+ *   ARP             throw the dice: on ETHER and MOD MATRIX everything (every slot: source, destination, amount, smoothing, slot 1
+ *                   always to PITCH; and every page's values), on another page its values within musical bounds; SEL
+ *                   held + ARP: the last throw undone
+ *   keys            the root: the scale's tonic and its lowest note (in STEP mode a key also starts the envelope)
+ *   OCT- / OCT+     the keys an octave down / up
+ *   PLAY            the voice on / off (a fade); after a MIDI clock's Stop, PLAY off and on runs ours again
+ *   SAVE            keep the patch (it loads at power-on); SAVE held + a key: the patch kept as that key's preset (27)
+ *   SEL + a key     load that key's preset: the sound and the matrix (the key, root and scale, the tempo and the channel
+ *                   stay as they are); SEL held + ARP takes it back
+ *   REC             a marker in the computer's log (tools/ether_log.py)
+ *   MIDI in         a note sets the root (USB, TRS, Bluetooth); clock, Start, Continue and Stop are followed
+ *
+ * Under every page the air moves: the five readings and the synth's two own sources as bars, 0..1 as the matrix takes
+ * them. Part of the unity build, after the platform. */
+#include "fastmath.h"
+#include "synth.h"
+#include "gk_clock.h"
+
+static patch_t patch;
+#include "air.c"
+
+/* ------------------------------------------------------------ the patch kept --- */
+#define KEEP_MAGIC 0x45544831u           /* "ETH1" */
+#define KEEP_VERSION 5u                 /* (5: OSC, the oscillator's type; an older patch is not loaded) */
+typedef struct {
+    uint32_t magic;
+    uint16_t version;
+    int8_t octave;
+    uint8_t root_key;
+    patch_t pt;
+} keep_t;
+static keep_t keep;                      /* (the save's buffer) */
+static int8_t octave;                    /* -2 .. +2 */
+static uint8_t root_key = 4;             /* the key the root came from (lit): A (A2) */
+static uint8_t dirty;                    /* changed since SAVE: SAVE is lit */
+
+/* the presets: one a key (27), in two store objects (one holds 3840 bytes at most): keys 0..13, 14..26 */
+#define PRESET_N NKEYS
+#define PRESET_HALF 14u
+#define PRESETS_MAGIC 0x45545031u        /* "ETP1" */
+typedef struct {
+    uint32_t magic;
+    uint16_t version;                    /* KEEP_VERSION: the patch's format */
+    uint16_t used;                       /* bit i: preset first + i holds one */
+    patch_t p[PRESET_HALF];
+} presets_t;
+static presets_t presets[2];
+static int8_t preset_last = -1;          /* the preset loaded or saved last (its key lit bright) */
+static int preset_used(uint32_t k) { return presets[k / PRESET_HALF].used >> (k % PRESET_HALF) & 1u; }
+
+static void patch_check(patch_t *pt)     /* every value in its range */
+{
+    uint32_t i;
+    for (i = 0; i < P_N; i++)
+        pt->p[i] = (int16_t)clamp(pt->p[i], P_INFO[i].lo, P_INFO[i].hi);
+    for (i = 0; i < NSLOT; i++) {
+        pt->slot[i][SL_SRC] = (int16_t)clamp(pt->slot[i][SL_SRC], 0, S_N);
+        pt->slot[i][SL_DST] = (int16_t)clamp(pt->slot[i][SL_DST], 0, D_N - 1);
+        pt->slot[i][SL_AMT] = (int16_t)clamp(pt->slot[i][SL_AMT], -100, 100);
+        pt->slot[i][SL_SMOOTH] = (int16_t)clamp(pt->slot[i][SL_SMOOTH], 0, 100);
+    }
+}
+static float root_of(uint32_t key) { return 41.0f + (float)key + 12.0f * (float)octave; }   /* key 0 (F3) is F2: the
+                                                                       * notes go up from the root */
+
+void app_init(void)
+{
+    synth_defaults(&patch);
+    if (plat_store_load(OBJ_PATCH, &keep, sizeof keep) == (int)sizeof keep && keep.magic == KEEP_MAGIC &&
+        keep.version == KEEP_VERSION) {
+        patch = keep.pt;
+        octave = (int8_t)clamp(keep.octave, -2, 2);
+        root_key = (uint8_t)(keep.root_key < NKEYS ? keep.root_key : 4u);
+    }
+    patch_check(&patch);
+    for (uint32_t h = 0; h < 2u; h++)    /* the presets (another format's, or none: empty) */
+        if (plat_store_load(h ? OBJ_PRESETS_B : OBJ_PRESETS_A, &presets[h], sizeof presets[h]) != (int)sizeof presets[h] ||
+            presets[h].magic != PRESETS_MAGIC || presets[h].version != KEEP_VERSION) {
+            presets[h].magic = PRESETS_MAGIC;
+            presets[h].version = KEEP_VERSION;
+            presets[h].used = 0;
+        }
+    synth_init();
+    synth_root = root_of(root_key);
+    synth_patch = &patch;
+}
+
+/* ------------------------------------------------------------- the clock --- */
+/* The steps run on 24 pulses a quarter note, each on its own sample (app_render renders up to it, takes it, renders
+ * on), at the time it is heard: a block is heard HEARD_TICKS after it is rendered. A step on every DIV's pulses.
+ *   Ours: counted in frames at TEMPO.
+ *   From outside (MIDI clock over USB, the TRS jack or Bluetooth): the tick reads each pulse with the time it came in
+ *     (plat_midi_in_t24: Bluetooth's at its sender's time) and gk_clock.c's delay-locked loop (GABBERKIX's, Amenity's
+ *     and FMLarynx's) turns those times into a smooth time line; the pulses are taken on that line, so USB's frames, a
+ *     DAW's buffers and Bluetooth's bunching do not reach the steps. A Start: the first pulse after it is a step (the
+ *     bar's first); Continue goes on where it was; Stop: the steps wait (the voice holds its note) until a Start, or
+ *     PLAY off and on (ours again). Half a second without pulses and no Stop: ours runs on. */
+#define HEARD_TICKS ((uint32_t)((uint64_t)APP_BLOCK * PLAT_TICKS_PER_US * 1000000u / 44100u))
+#define TICKS_PER_FRAME ((float)GK_TICK_HZ / 44100.0f)
+#define INT_PULSE 26460000u                     /* ours: a pulse is 44100 x 60 x 10 (frames x BPM x 10 x 24) */
+enum { LOCK_FAR = 6, MAX_PULSES = 48 };         /* (MAX_PULSES: a block takes at most these) */
+static volatile uint8_t clock_ext;              /* tick: an outside clock is followed (gk_clock) */
+static volatile uint16_t clock_bpm_x10;         /* tick: its tempo as the loop found it (BPM x 10) */
+static volatile uint8_t ext_paused;             /* an outside Stop: the steps wait */
+static volatile uint8_t resume_req;             /* main loop: PLAY turned on, ours again after a Stop */
+static uint32_t pulse_n;                        /* audio interrupt: pulses since the last step */
+static uint32_t int_acc;                        /* ours: frames x BPM x 10 x 24 into the pulse */
+static uint32_t ext_k;                          /* outside: the next pulse to take, counted from the Start's first */
+static uint8_t seen_start, was_state;
+static volatile uint32_t pulses;                /* pulses taken (the host's checks) */
+
+unsigned gk_tempo_x10(void) { return (unsigned)patch.p[P_TEMPO] * 10u; }
+
+static uint32_t now24(void)
+{
+#ifdef PLAT_HOST
+    return plat_ms() * 24000u;                  /* (the simulator's plat_ticks24 is real time) */
+#else
+    return plat_ticks24();
+#endif
+}
+
+/* DIV in order of speed (DIV's own list keeps its order: patches saved before stay as they were), so the matrix's DIV
+ * moves it a place at a time: 1/1, 1/2, 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 */
+static const uint8_t DIV_BY_SPEED[8] = {0, 1, 2, 3, 6, 4, 7, 5};
+static const uint8_t DIV_SPEED[8] = {0, 1, 2, 3, 5, 7, 4, 6};   /* (a DIV's place in that order) */
+static volatile uint8_t div_now;                /* the division the steps run at now, DIV moved by the matrix */
+static void on_pulse(void)                      /* audio interrupt: a pulse; a step every DIV (the matrix's moved).
+                                                 * pulse_n counts from the bar's start (every DIV divides 288):
+                                                 * a new division takes up its own grid, in time */
+{
+    int32_t r = (int32_t)DIV_SPEED[patch.p[P_DIV] % 8] + (int32_t)(synth_mod[D_DIV] * 4.0f + (synth_mod[D_DIV] < 0.0f ? -0.5f : 0.5f));
+    uint32_t d = DIV_BY_SPEED[clamp(r, 0, 7)], per = DIV_PULSES[d];
+    div_now = (uint8_t)d;
+    pulses++;
+    synth_pulse();                              /* (the crackle's grid) */
+    if (pulse_n % per == 0u)
+        synth_step();
+    pulse_n++;
+    if (pulse_n >= 96u * 3u)                    /* (a common multiple of every DIV: the count stays small) */
+        pulse_n = 0;
+}
+
+void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
+{
+    uint32_t done = 0, fired = 0, now = now24() + HEARD_TICKS;   /* when this block's first frame is heard */
+    float gain = (float)master_q12 / 4096.0f;
+    struct gk_follow f;
+    int follow, int_run;
+    gk_follow_read(&f);
+    follow = f.state == CLOCK_ARMED || f.state == CLOCK_RUNNING;
+    if (f.state != CLOCK_OFF && f.start != seen_start) {   /* a Start or Continue from outside */
+        seen_start = f.start;
+        ext_k = 0;
+        ext_paused = 0;
+        if (!f.resume)                   /* Start: a step at the first pulse */
+            pulse_n = 0;
+    }
+    if (f.state == CLOCK_STOPPED && was_state != CLOCK_STOPPED)
+        ext_paused = 1;
+    was_state = f.state;
+    if (resume_req) {
+        resume_req = 0;
+        ext_paused = 0;
+    }
+    int_run = !follow && !ext_paused;
+    if (f.state == CLOCK_RUNNING && f.per > 0.0f)   /* the tempo the steps run at: the delay's time follows it */
+        synth_bpm = 6.0e8f / f.per / 10.0f;
+    else
+        synth_bpm = (float)patch.p[P_TEMPO];
+    while (done < n) {                   /* render up to each pulse, take it, render on */
+        uint32_t at = n;
+        if (int_run) {
+            uint32_t inc = (uint32_t)patch.p[P_TEMPO] * 10u * 24u;
+            uint32_t st = int_acc >= INT_PULSE ? 0u : (INT_PULSE - int_acc + inc - 1u) / inc;
+            if (done + st < n)
+                at = done + st;
+            int_acc += (at - done) * inc;
+        } else if (f.state == CLOCK_RUNNING && !ext_paused && fired < MAX_PULSES) {
+            /* pulse ext_k on the loop's line: f.pulse at t0 + t0_frac, then f.per apart */
+            float d = (float)(int32_t)(f.t0 - now) + f.t0_frac + (float)(int32_t)(ext_k - f.pulse) * f.per;
+            if (d < -(float)LOCK_FAR * f.per) {   /* far behind: skip to the line, the pulses passing silently */
+                uint32_t k = f.pulse + (uint32_t)(int32_t)(((float)(int32_t)(now - f.t0) - f.t0_frac) * f.inv_per);
+                while ((int32_t)(k - ext_k) > 0) {
+                    ext_k++;
+                    pulse_n++;
+                }
+                continue;
+            }
+            d *= 1.0f / TICKS_PER_FRAME;  /* in frames from the block's start */
+            if (d < (float)n)
+                at = d <= (float)done ? done : (uint32_t)(d + 0.5f);
+            if (at > n)
+                at = n;
+        }
+        if (at > done) {
+            synth_render(lr + 2u * done, at - done, gain);
+            done = at;
+        }
+        if (at < n) {                    /* a pulse here */
+            if (int_run)
+                int_acc -= INT_PULSE;
+            else
+                ext_k++;
+            on_pulse();
+            fired++;
+        }
+    }
+}
+void app_panic(void) { synth_on = 0; }
+
+/* The tick (1 kHz, the timer interrupt): MIDI in, stamped (read here, not in the main loop, so the screen never holds
+ * it up): the clock's messages to the loop, a note on to the root. */
+#define STAMP_OFF ((int32_t)(120 * 24000))       /* 120 ms, in ticks: a Bluetooth stamp further off is wrong, not late */
+void app_tick(void)
+{
+    uint32_t pkt, now;
+    unsigned bpm;
+    int port;
+    while (plat_midi_in(&pkt, &port)) {
+        uint32_t st = (pkt >> 8) & 0xFFu, d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
+        if (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu) {
+#ifdef PLAT_HOST
+            uint32_t stamp = now24();
+#else
+            uint32_t stamp = plat_midi_in_t24();
+#endif
+            uint32_t read = now24();
+            int32_t age = (int32_t)(read - stamp);
+            if (age > STAMP_OFF || age < -STAMP_OFF)   /* (FMLarynx's lesson: such a stamp is taken as read) */
+                stamp = read;
+            gk_midi_realtime(st, plat_midi_in_from(), stamp);
+        } else if ((st & 0xF0u) == 0x90u && d2) {
+            synth_root = (float)d1;
+            if (patch.p[P_EMODE] == 1)
+                synth_trigger();
+        }
+    }
+    now = now24();
+    clock_ext = (uint8_t)gk_clock(&bpm, now);
+    clock_bpm_x10 = (uint16_t)(bpm > 65535u ? 65535u : bpm);
+}
+
+/* -------------------------------------------------------------------- pages --- */
+enum { PG_HOME, PG_MOD, PG_STEP, PG_VOICE, PG_FILTER, PG_ENV, PG_DELAY, PG_REVERB, PG_AIR, PG_N };
+static const char *const PAGE_NAME[PG_N] = {"ETHER", "MOD MATRIX", "STEP", "VOICE", "FILTER", "ENVELOPE", "DELAY",
+                                            "REVERB", "AIR"};
+#define NONE -1
+static const int8_t PAGE_P[PG_N][8] = {   /* top row K1-K4, then SEL + K1-K4 */
+    {NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE},
+    {NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE},
+    {P_DIV, P_DENSITY, P_SCALE, P_SPAN, P_BURST, P_GAP, P_GLIDE, P_TEMPO},
+    {P_OSC, P_WAVE, P_DETUNE, P_INTERVAL, P_SUB, P_NOISE, P_CRUSH, P_VOLUME},
+    {P_CUTOFF, P_RESO, P_FTYPE, P_DRIVE, P_ENVCUT, NONE, NONE, NONE},
+    {P_EMODE, P_ATTACK, P_DECAY, P_FLOOR, NONE, NONE, NONE, NONE},
+    {P_DTIME, P_DFB, P_DTHROW, P_DSEND, P_DLEVEL, NONE, NONE, NONE},
+    {P_RSIZE, P_RDAMP, P_RTHROW, P_RSEND, P_RLEVEL, NONE, NONE, NONE},
+    {P_CHANNEL, P_LFORATE, P_RANGE, NONE, P_CRACKLE, P_CRKDECAY, P_CRKSYNC, NONE},
+};
+static int8_t dst_of(int32_t p)          /* the destination that moves parameter p (-1: none) */
+{
+    switch (p) {
+    case P_DENSITY: return D_DENSITY;
+    case P_BURST: return D_BURST;
+    case P_CRACKLE: return D_CRACKLE;
+    case P_CRUSH: return D_CRUSH;
+    case P_WAVE: return D_WAVE;
+    case P_DETUNE: return D_DETUNE;
+    case P_NOISE: return D_NOISE;
+    case P_VOLUME: return D_VOLUME;
+    case P_CUTOFF: return D_CUTOFF;
+    case P_RESO: return D_RESO;
+    case P_DRIVE: return D_DRIVE;
+    case P_ATTACK: return D_ATTACK;
+    case P_DECAY: return D_DECAY;
+    case P_GAP: return D_GAP;
+    case P_DFB: return D_DFB;
+    case P_DTHROW: return D_DTHROW;
+    case P_RTHROW: return D_RTHROW;
+    case P_RSIZE: return D_RSIZE;
+    case P_RDAMP: return D_RDAMP;
+    default: return -1;
+    }
+}
+
+static struct {
+    uint8_t page, slot;
+    char msg[2][24];
+    uint32_t msg_until;
+    uint32_t btn;
+    uint32_t drawn;
+    uint8_t full;                        /* everything again at the next draw */
+    uint8_t save_down, save_used;        /* SAVE held; a key took it (a preset), so its release saves nothing */
+} ui;
+
+static void text_cat(char *d, const char *s)
+{
+    while (*d)
+        d++;
+    while (*s)
+        *d++ = *s++;
+    *d = 0;
+}
+static void int_text(int32_t v, char *b)
+{
+    char t[12];
+    int n = 0;
+    uint32_t u = (uint32_t)(v < 0 ? -v : v);
+    do
+        t[n++] = (char)('0' + u % 10u);
+    while ((u /= 10u) && n < 11);
+    if (v < 0)
+        *b++ = '-';
+    while (n)
+        *b++ = t[--n];
+    *b = 0;
+}
+static void note_text(int32_t note, char *b)
+{
+    static const char *const N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    char o[12];
+    b[0] = 0;
+    if (note < 0)
+        note = 0;
+    text_cat(b, N[note % 12]);
+    int_text(note / 12 - 1, o);
+    text_cat(b, o);
+}
+static void param_text(int32_t p, char *t)   /* a parameter's value as the page shows it */
+{
+    const pinfo_t *in = &P_INFO[p];
+    int32_t v = patch.p[p];
+    char n[12];
+    t[0] = 0;
+    if (in->names) {
+        text_cat(t, in->names[v - in->lo]);
+        if (p == P_DIV && div_now != v) {   /* the matrix moves it: what plays now too */
+            text_cat(t, ">");
+            text_cat(t, in->names[div_now]);
+        }
+        return;
+    }
+    switch (p) {
+    case P_CUTOFF:
+        int_text((int32_t)(20.0f * fm_exp2f((float)v / 127.0f * 9.8f)), n);
+        text_cat(t, n);
+        return;
+    case P_ATTACK:
+        int_text((int32_t)(2.0f * fm_powf(2500.0f, (float)v / 100.0f)), n);
+        text_cat(t, n);
+        text_cat(t, "MS");
+        return;
+    case P_DECAY:
+        int_text((int32_t)(10.0f * fm_powf(1000.0f, (float)v / 100.0f)), n);
+        text_cat(t, n);
+        text_cat(t, "MS");
+        return;
+    case P_GLIDE:
+        int_text(v * 30, n);             /* (3 s at 100) */
+        text_cat(t, n);
+        text_cat(t, "MS");
+        return;
+    case P_LFORATE: {
+        int32_t mhz = (int32_t)(10.0f * fm_powf(1000.0f, (float)v / 100.0f));
+        int_text(mhz / 1000, n);
+        text_cat(t, n);
+        text_cat(t, ".");
+        n[0] = (char)('0' + (mhz / 100) % 10), n[1] = (char)('0' + (mhz / 10) % 10), n[2] = 0;
+        text_cat(t, n);
+        text_cat(t, "HZ");
+        return;
+    }
+    case P_RANGE:
+        int_text((int32_t)(fm_powf(120.0f, (float)v / 100.0f) + 0.5f), n);
+        text_cat(t, n);
+        text_cat(t, "S");
+        return;
+    case P_CHANNEL:
+        int_text(v, n);
+        text_cat(t, "CH ");
+        text_cat(t, n);
+        return;
+    case P_CRKDECAY:
+        int_text((int32_t)(5.0f * fm_powf(40.0f, (float)v / 100.0f)), n);
+        text_cat(t, n);
+        text_cat(t, "MS");
+        return;
+    case P_SPAN:
+        int_text(v, n);
+        text_cat(t, n);
+        text_cat(t, " OCT");
+        return;
+    case P_TEMPO:
+        int_text(v, n);
+        text_cat(t, n);
+        text_cat(t, " BPM");
+        return;
+    default:
+        int_text(v, n);
+        text_cat(t, n);
+    }
+}
+
+void app_say(const char *a, const char *b)
+{
+    uint32_t i;
+    char t[48];
+    for (i = 0; i < 23u && a && a[i]; i++)
+        ui.msg[0][i] = a[i];
+    ui.msg[0][i] = 0;
+    for (i = 0; i < 23u && b && b[i]; i++)
+        ui.msg[1][i] = b[i];
+    ui.msg[1][i] = 0;
+    ui.msg_until = plat_ms() + 1200u;
+    if (ann_on()) {
+        t[0] = 0;
+        text_cat(t, ui.msg[0]);
+        text_cat(t, " ");
+        text_cat(t, ui.msg[1]);
+        ann_say(t, 0, ANN_NOW);
+    }
+}
+
+/* ------------------------------------------------------------------- input --- */
+static void turn_param(int32_t p, int32_t e)
+{
+    const pinfo_t *in = &P_INFO[p];
+    int32_t span = in->hi - in->lo, step = (in->names || span <= 20) ? 1 : e > 2 || e < -2 ? 3 : 1;
+    int32_t v = clamp(patch.p[p] + e * step, in->lo, in->hi);
+    char t[24];
+    if (v == patch.p[p])
+        return;
+    patch.p[p] = (int16_t)v;
+    dirty = 1;
+    param_text(p, t);
+    app_say(in->name, t);
+}
+static void turn_slot(uint32_t k, int32_t e)
+{
+    int16_t *s = patch.slot[ui.slot];
+    char t[24], n[12];
+    if (k == 0)
+        s[SL_SRC] = (int16_t)clamp(s[SL_SRC] + (e > 0 ? 1 : -1), 0, S_N);
+    else if (k == 1)
+        s[SL_DST] = (int16_t)clamp(s[SL_DST] + (e > 0 ? 1 : -1), 0, D_N - 1);
+    else if (k == 2)
+        s[SL_AMT] = (int16_t)clamp(s[SL_AMT] + e, -100, 100);
+    else
+        s[SL_SMOOTH] = (int16_t)clamp(s[SL_SMOOTH] + e, 0, 100);
+    dirty = 1;
+    t[0] = 0;
+    text_cat(t, SRC_NAME[s[SL_SRC]]);
+    text_cat(t, ">");
+    text_cat(t, DST_NAME[s[SL_DST]]);
+    int_text(k == 3u ? s[SL_SMOOTH] : s[SL_AMT], n);
+    app_say(t, k >= 2u ? n : "");
+}
+
+/* ---- the dice (ARP), as GABBERKIX's: a throw on the page shown, SEL + ARP takes the last one back */
+static patch_t undo;
+static uint8_t has_undo;
+static uint32_t dice_s;
+static uint32_t dice(uint32_t n)         /* 0 .. n-1 */
+{
+    if (!dice_s)
+        dice_s = plat_ticks24() | 1u;
+    dice_s ^= dice_s << 13;
+    dice_s ^= dice_s >> 17;
+    dice_s ^= dice_s << 5;
+    return n ? dice_s % n : 0u;
+}
+static int32_t dice_in(int32_t lo, int32_t hi) { return lo + (int32_t)dice((uint32_t)(hi - lo + 1)); }
+
+/* each parameter's throw: lo .. hi; {0, 0}: never thrown (the tempo, the scale, the levels, the channel, ...) */
+static const int16_t DICE[P_N][2] = {
+    [P_DIV] = {1, 7}, [P_DENSITY] = {25, 100}, [P_SPAN] = {1, 3}, [P_BURST] = {0, 70}, [P_GAP] = {0, 30},
+    [P_GLIDE] = {0, 40},
+    [P_OSC] = {0, 8}, [P_WAVE] = {0, 100}, [P_DETUNE] = {0, 70}, [P_INTERVAL] = {0, 4}, [P_SUB] = {0, 80},
+    [P_NOISE] = {0, 40}, [P_CRUSH] = {0, 50},
+    [P_CUTOFF] = {40, 110}, [P_RESO] = {0, 85}, [P_FTYPE] = {0, 2}, [P_DRIVE] = {0, 70}, [P_ENVCUT] = {-40, 80},
+    [P_EMODE] = {0, 1}, [P_ATTACK] = {0, 60}, [P_DECAY] = {20, 90}, [P_FLOOR] = {0, 50},
+    [P_DTIME] = {0, 11}, [P_DFB] = {10, 80}, [P_DTHROW] = {0, 60}, [P_DSEND] = {0, 30},
+    [P_RSIZE] = {20, 100}, [P_RDAMP] = {0, 90}, [P_RTHROW] = {0, 60}, [P_RSEND] = {0, 40},
+    [P_LFORATE] = {0, 100}, [P_CRACKLE] = {0, 80}, [P_CRKDECAY] = {0, 100}, [P_CRKSYNC] = {0, 2},
+};
+
+/* the matrix: every slot again. Slot 1 always to PITCH (a melody stays), the others on, four in five, each to a
+ * destination none of the others has; amounts 25 .. 90 (GAP 15 .. 40), one in four negative (VOLUME always: it
+ * dips; PITCH, DENSITY and GAP never), smoothing 0 .. 80 (PITCH's 0 .. 30, so the notes follow) */
+static void dice_matrix(void)
+{
+    uint8_t free[D_N];
+    uint32_t nfree = 0, i;
+    for (i = 0; i < D_N; i++)
+        if (i != D_PITCH)
+            free[nfree++] = (uint8_t)i;
+    for (i = 0; i < NSLOT; i++) {
+        int16_t *sl = patch.slot[i];
+        int32_t d, amt;
+        if (i > 0 && dice(5) == 0u) {
+            sl[SL_SRC] = 0;
+            continue;
+        }
+        sl[SL_SRC] = (int16_t)(1 + dice(S_N));
+        if (i == 0) {
+            d = D_PITCH;
+        } else {
+            uint32_t k = dice(nfree);
+            d = free[k];
+            free[k] = free[--nfree];
+        }
+        amt = d == D_GAP ? dice_in(15, 40) : dice_in(25, 90);   /* (gaps: a few, never a silence) */
+        if (d == D_VOLUME || (d != D_PITCH && d != D_DENSITY && d != D_GAP && dice(4) == 0u))
+            amt = -amt;                  /* (DENSITY and GAP only up: the melody never falls quiet) */
+        sl[SL_DST] = (int16_t)d;
+        sl[SL_AMT] = (int16_t)amt;
+        sl[SL_SMOOTH] = (int16_t)(d == D_PITCH ? dice_in(0, 30) : dice_in(0, 80));
+    }
+}
+static void dice_values(uint32_t page)   /* a page's values, each within its DICE bounds */
+{
+    uint32_t k;
+    for (k = 0; k < 8u; k++) {
+        int32_t p = PAGE_P[page][k];
+        if (p != NONE && (DICE[p][0] || DICE[p][1]))
+            patch.p[p] = (int16_t)dice_in(DICE[p][0], DICE[p][1]);
+    }
+}
+static void dice_page(uint32_t page)     /* MOD MATRIX: everything; another page: its own */
+{
+    uint32_t pg;
+    undo = patch;
+    has_undo = 1;
+    if (page == PG_MOD || page == PG_HOME) {
+        dice_matrix();
+        for (pg = 0; pg < PG_N; pg++)
+            if (pg != PG_MOD && pg != PG_HOME)
+                dice_values(pg);
+    } else {
+        dice_values(page);
+    }
+    patch_check(&patch);
+    dirty = 1;
+    app_say("RANDOM", page == PG_MOD || page == PG_HOME ? "ALL" : PAGE_NAME[page]);
+}
+
+/* SAVE alone: the patch kept, loaded at power-on (the flash's erase holds the sound a moment: only when asked) */
+static void save_patch(void)
+{
+    keep.magic = KEEP_MAGIC;
+    keep.version = KEEP_VERSION;
+    keep.octave = octave;
+    keep.root_key = root_key;
+    keep.pt = patch;
+    if (plat_store_save(OBJ_PATCH, &keep, sizeof keep) == 0) {
+        dirty = 0;
+        app_say("SAVED", "");
+    } else {
+        app_say("SAVE", "FAILED");
+    }
+}
+
+/* a key with SAVE held: the patch kept as its preset; with SEL held: its preset loaded. A preset is the sound and the
+ * matrix; loading keeps the key you play in (the root, which is not in the patch, and the scale), the tempo and the
+ * Wi-Fi channel, so the sound changes and the music stays in key and in time */
+static void preset_key(uint32_t k, int save)
+{
+    presets_t *h = &presets[k / PRESET_HALF];
+    uint32_t bit = 1u << (k % PRESET_HALF);
+    char t[8];
+    int_text((int32_t)k + 1, t);
+    if (save) {
+        ui.save_used = 1;
+        h->p[k % PRESET_HALF] = patch;
+        h->used |= (uint16_t)bit;
+        if (plat_store_save(k < PRESET_HALF ? OBJ_PRESETS_A : OBJ_PRESETS_B, h, sizeof *h) == 0) {
+            preset_last = (int8_t)k;
+            app_say("SAVED PRESET", t);
+        } else {
+            app_say("SAVE", "FAILED");
+        }
+        return;
+    }
+    if (!(h->used & bit)) {
+        app_say("PRESET", "EMPTY");
+        return;
+    }
+    {
+        int16_t scale = patch.p[P_SCALE], tempo = patch.p[P_TEMPO], ch = patch.p[P_CHANNEL];
+        undo = patch;                    /* (SEL + ARP takes it back) */
+        has_undo = 1;
+        patch = h->p[k % PRESET_HALF];
+        patch.p[P_SCALE] = scale;
+        patch.p[P_TEMPO] = tempo;
+        patch.p[P_CHANNEL] = ch;
+        patch_check(&patch);
+    }
+    preset_last = (int8_t)k;
+    dirty = 1;
+    app_say("PRESET", t);
+}
+
+static void input(void)
+{
+    uint32_t btn = plat_buttons(), down = btn & ~ui.btn, keys = plat_keys(), k;
+    static uint32_t keys_was;
+    int sel = (btn >> B_SEL) & 1u;
+    int32_t e;
+    if ((e = plat_enc(EN_SELECT)) != 0) {
+        ui.page = (uint8_t)((ui.page + (e > 0 ? 1 : PG_N - 1)) % PG_N);
+        ui.full = 1;
+        app_say(PAGE_NAME[ui.page], "");
+    }
+    if ((e = plat_enc(EN_PRESET)) != 0)  /* PRESETS, on any page: the scale */
+        turn_param(P_SCALE, e > 0 ? 1 : -1);
+    if ((e = plat_enc(EN_ALGO)) != 0 && ui.page == PG_MOD) {
+        char t[4];
+        ui.slot = (uint8_t)((ui.slot + (e > 0 ? 1u : NSLOT - 1u)) % NSLOT);
+        t[0] = (char)('1' + ui.slot), t[1] = 0;
+        app_say("SLOT", t);
+    }
+    for (k = 0; k < 4u; k++) {
+        if ((e = plat_enc((int)(EN_K1 + k))) == 0)
+            continue;
+        if (ui.page == PG_MOD)
+            turn_slot(k, e);
+        else if (PAGE_P[ui.page][k + (sel ? 4u : 0u)] != NONE)
+            turn_param(PAGE_P[ui.page][k + (sel ? 4u : 0u)], e);
+    }
+    for (k = 0; k < NKEYS; k++)          /* a key: the root; with SAVE held, a preset kept there; with SEL, loaded */
+        if ((keys >> k & 1u) && !(keys_was >> k & 1u)) {
+            char t[8];
+            if (ui.save_down || sel) {
+                preset_key(k, ui.save_down);
+                continue;
+            }
+            root_key = (uint8_t)k;
+            synth_root = root_of(k);
+            if (patch.p[P_EMODE] == 1)
+                synth_trigger();
+            dirty = 1;
+            note_text((int32_t)synth_root, t);
+            app_say("ROOT", t);
+        }
+    keys_was = keys;
+    if ((down >> B_OCTDN & 1u) || (down >> B_OCTUP & 1u)) {
+        char t[4];
+        octave = (int8_t)clamp(octave + ((down >> B_OCTUP & 1u) ? 1 : -1), -2, 2);
+        synth_root = root_of(root_key);
+        dirty = 1;
+        t[0] = octave < 0 ? '-' : '+', t[1] = (char)('0' + (octave < 0 ? -octave : octave)), t[2] = 0;
+        app_say("OCTAVE", t);
+    }
+    if (down >> B_PLAY & 1u) {
+        synth_on = (uint8_t)!synth_on;
+        if (synth_on)
+            resume_req = 1;             /* (after an outside Stop: ours again) */
+        app_say("DRONE", synth_on ? "ON" : "OFF");
+    }
+    if (down >> B_ARP & 1u) {
+        if (sel) {
+            if (has_undo) {
+                patch = undo;
+                has_undo = 0;
+                dirty = 1;
+                app_say("UNDO", "");
+            }
+        } else {
+            dice_page(ui.page);
+        }
+    }
+    if (down >> B_REC & 1u) {
+        char t[8];
+        air_marker++;
+        int_text((int32_t)air_marker, t);
+        app_say("MARKER", t);
+    }
+    if (down >> B_SAVE & 1u) {           /* SAVE: on release, unless a key took it (a preset) */
+        ui.save_down = 1;
+        ui.save_used = 0;
+    }
+    if (ui.save_down && !(btn >> B_SAVE & 1u)) {
+        ui.save_down = 0;
+        if (!ui.save_used)
+            save_patch();
+    }
+    ui.btn = btn;
+    {
+        uint32_t lit = (synth_on ? 1u << B_PLAY : 0u) | (dirty ? 1u << B_SAVE : 0u) | (sel ? 1u << B_SEL : 0u);
+        if (sel || ui.save_down) {       /* the presets: dim where one is kept, the last one bright */
+            uint32_t dim = 0;
+            for (k = 0; k < NKEYS; k++)
+                if (preset_used(k))
+                    dim |= 1u << k;
+            plat_lights(lit, preset_last >= 0 ? 1u << preset_last : 0u, 0u, dim, 1);
+        } else {
+            plat_glow(1);
+            plat_leds(lit, 1u << root_key);
+        }
+    }
+}
+void app_input_only(void) { input(); }
+
+/* -------------------------------------------------------------------- draw --- */
+static const uint16_t SRC_RGB[S_N] = {RGB(90, 200, 255), RGB(120, 255, 160), RGB(255, 120, 200), RGB(255, 200, 80),
+                                      RGB(255, 90, 80), RGB(170, 150, 255), RGB(200, 200, 200), RGB(255, 150, 60)};
+
+static void draw_header(uint32_t now)
+{
+    char t[24], n[8];
+    cv_begin(240, 24, C_BLACK);
+    if (now < ui.msg_until) {
+        int32_t x = cv_text(6, 4, &FONT_B, ui.msg[0], C_WHITE);
+        cv_text(x + 8, 4, &FONT_B, ui.msg[1], C_HI);
+    } else {
+        static uint32_t fired_seen, lit_until;
+        int32_t x;
+        cv_text(6, 4, &FONT_B, PAGE_NAME[ui.page], C_WHITE);
+        if (synth_fired != fired_seen) { /* a step played: the dot lights a moment */
+            fired_seen = synth_fired;
+            lit_until = now + 90u;
+        }
+        t[0] = 0;
+        if (!synth_on)
+            text_cat(t, "OFF ");
+        note_text(synth_fired ? synth_note : (int32_t)(synth_root + 0.5f), n);
+        text_cat(t, n);
+        text_cat(t, "  ");
+        if (clock_ext) {                 /* an outside clock: EXT and its tempo, to 0.1 */
+            text_cat(t, ext_paused ? "STOP " : "EXT ");
+            int_text(clock_bpm_x10 / 10u, n);
+            text_cat(t, n);
+            n[0] = '.', n[1] = (char)('0' + clock_bpm_x10 % 10u), n[2] = 0;
+            text_cat(t, n);
+        } else {
+            int_text(patch.p[P_TEMPO], n);
+            text_cat(t, ext_paused ? "STOP " : "");
+            text_cat(t, n);
+        }
+        x = 226 - text_w(&FONT_XS, t);
+        cv_text(x, 6, &FONT_XS, t, synth_on ? C_HI : C_DIM);
+        cv_rect(230, 10, 6, 6, now < lit_until ? C_WHITE : C_LINE);
+    }
+    cv_rect(0, 23, 240, 1, C_LINE);
+    cv_blit(0, 0);
+}
+
+/* a parameter's cell: its name, its value, a bar with where the matrix has moved it */
+static void cell(int32_t x, int32_t y, int32_t p, int dim)
+{
+    char t[16];
+    const pinfo_t *in;
+    int32_t w = 56, bx;
+    int8_t d;
+    if (p == NONE)
+        return;
+    in = &P_INFO[p];
+    cv_text(x, y, &FONT_T, in->name, dim ? C_DIM : C_GRAY);
+    param_text(p, t);
+    cv_text(x, y + 12, &FONT_XS, t, dim ? C_AMB : C_HI);
+    cv_rect(x, y + 29, w, 3, C_LINE);
+    bx = (patch.p[p] - in->lo) * w / (in->hi - in->lo ? in->hi - in->lo : 1);
+    cv_rect(x, y + 29, bx, 3, dim ? C_DIM : C_AMB);
+    d = dst_of(p);
+    if (d >= 0 && synth_mod[d] != 0.0f) {   /* the moved value: a white tick */
+        float m = synth_mod[d] * (d == D_CUTOFF ? 6.0f / 9.8f : 1.0f);
+        int32_t mx = bx + (int32_t)(m * (float)w);
+        mx = clamp(mx, 0, w - 1);
+        cv_rect(x + mx - 1, y + 27, 3, 7, C_WHITE);
+    }
+}
+
+static void draw_page(void)
+{
+    uint32_t i;
+    cv_begin(240, 94, C_BLACK);
+    if (ui.page == PG_MOD) {             /* the eight slots, each its source's colour and its live share */
+        for (i = 0; i < NSLOT; i++) {
+            const int16_t *s = patch.slot[i];
+            int32_t y = (int32_t)i * 9 + 2, bw;
+            char t[16];
+            int on = s[SL_SRC] > 0;
+            if (i == ui.slot)
+                cv_rect(0, y - 1, 240, 9, C_LINE);
+            t[0] = (char)('1' + i), t[1] = 0;
+            cv_text(4, y - 2, &FONT_T, t, i == ui.slot ? C_WHITE : C_GRAY);
+            cv_text(16, y - 2, &FONT_T, SRC_NAME[s[SL_SRC]], on ? SRC_RGB[s[SL_SRC] - 1] : C_DIM);
+            if (on) {                    /* the source as it is now */
+                cv_rect(56, y + 3, 12, 3, C_DIM);
+                cv_rect(56, y + 3, clamp((int32_t)(synth_src[s[SL_SRC] - 1] * 12.0f), 0, 12), 3, SRC_RGB[s[SL_SRC] - 1]);
+            }
+            cv_text(74, y - 2, &FONT_T, DST_NAME[s[SL_DST]], on ? C_HI : C_DIM);
+            int_text(s[SL_AMT], t);
+            cv_text(150 - text_w(&FONT_T, t), y - 2, &FONT_T, t, on ? C_HI : C_DIM);
+            int_text(s[SL_SMOOTH], t);
+            cv_text(176 - text_w(&FONT_T, t), y - 2, &FONT_T, t, on ? C_GRAY : C_DIM);
+            cv_rect(182, y + 3, 54, 3, C_DIM);
+            bw = (int32_t)(fm_fabsf(synth_slot_out[i]) * 54.0f);
+            if (on && bw > 0)
+                cv_rect(182, y + 3, clamp(bw, 0, 54), 3, s[SL_AMT] < 0 ? C_AMB : SRC_RGB[s[SL_SRC] - 1]);
+        }
+        {                                /* the key: the root's name and the scale (PRESETS turns it) */
+            char t[40], n[24];
+            static const char *const PC[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+            int32_t r = (int32_t)(synth_root + 0.5f);
+            t[0] = 0;
+            text_cat(t, PC[(r % 12 + 12) % 12]);
+            text_cat(t, " ");
+            param_text(P_SCALE, n);
+            text_cat(t, n);
+            cv_text(4, 76, &FONT_XS, t, C_WHITE);
+            cv_text(236 - text_w(&FONT_T, "PRESETS: SCALE"), 79, &FONT_T, "PRESETS: SCALE", C_DIM);
+        }
+    } else {
+        for (i = 0; i < 4u; i++)
+            cell(4 + (int32_t)i * 60, 4, PAGE_P[ui.page][i], 0);
+        for (i = 0; i < 4u; i++)
+            cell(4 + (int32_t)i * 60, 50, PAGE_P[ui.page][4u + i], !((ui.btn >> B_SEL) & 1u));
+    }
+    cv_blit(0, 26);
+}
+
+/* the air: every source's bar as the matrix takes it; on the AIR page the readings themselves too */
+static void draw_air(void)
+{
+    static const char *const UNIT[S_AIR] = {"/S", "DBM", "/S", "%", "/S"};
+    uint32_t i;
+    cv_begin(240, 118, C_BLACK);
+    cv_rect(0, 0, 240, 1, C_LINE);
+    for (i = 0; i < S_N; i++) {
+        int32_t y = 5 + (int32_t)i * 12, w = (int32_t)(synth_src[i] * 120.0f);
+        cv_text(4, y - 2, &FONT_T, SRC_NAME[i + 1], SRC_RGB[i]);
+        cv_rect(60, y + 2, 120, 4, C_LINE);
+        cv_rect(60, y + 2, clamp(w, 0, 120), 4, SRC_RGB[i]);
+        if (i < S_AIR && (ui.page == PG_AIR || i == S_SIGNAL)) {
+            char t[16];
+            int_text(i == S_BUSY ? air_raw[i] / 10000 : air_raw[i], t);   /* (busy: us a second as %) */
+            text_cat(t, UNIT[i]);
+            cv_text(236 - text_w(&FONT_T, t), y - 2, &FONT_T, t, C_GRAY);
+        }
+    }
+    {                                    /* the envelope and the output's level */
+        int32_t y = 106, ew = (int32_t)(synth_env * 100.0f), pk = (int32_t)(synth_peak * 100.0f);
+        synth_peak = 0.0f;
+        cv_text(4, y - 2, &FONT_T, "ENV", C_GRAY);
+        cv_rect(30, y + 2, clamp(ew * 50 / 100, 0, 50), 4, C_HI);
+        if (ui.page == PG_AIR) {         /* the audio's share of the CPU (the render's time in its block) */
+            char t[12];
+            int_text((int32_t)plat_cpu_pct(), t);
+            text_cat(t, "% CPU");
+            cv_text(76, y - 4, &FONT_XS, t, C_WHITE);
+        }
+        cv_text(140, y - 2, &FONT_T, "OUT", C_GRAY);
+        cv_rect(166, y + 2, clamp(pk * 70 / 100, 0, 70), 4, pk > 95 ? RGB(255, 80, 60) : C_HI);
+    }
+    cv_blit(0, 122);
+}
+
+/* ---------------------------------------------------------- the landing page --- */
+/* ETHER's first page: the sound as a landscape of points, seen from above at an angle (isometric), drifting away from
+ * the viewer. The front row is now; every other frame a new one comes in and the older ones move back, so the field
+ * is the last second or two. In a row (left to right):
+ *   - each of the eight sources a hill at its own place, as high as the source is;
+ *   - RESO narrows the hills, CUTOFF sets how high the relief rises, the envelope lifts the whole field;
+ *   - OSC and WAVE a ripple over the surface, each type its own;
+ *   - a step that plays: a wave from the note's place (low notes left, high right), spreading as it ages: a wake
+ *     through the field;
+ *   - a gap presses the row flat.
+ * Each point coloured by its height (deep violet, blue, cyan, warm white), dimmer and smaller with distance. */
+#define HW 29u                           /* points a row */
+#define HD 24u                           /* rows */
+#define HRIP 4u                          /* waves at once */
+static float home_h[HD][HW];             /* the field: row 0 the oldest */
+static uint32_t home_rows;               /* rows made (the field fills from the front) */
+static struct {
+    float x, age;                        /* where the note was (0..1), frames since */
+    uint8_t on;
+} rip[HRIP];
+static uint32_t home_fired, home_tick;
+
+static void home_row(void)               /* a new row at the front, the others one back */
+{
+    float row[HW], sig = 0.035f + 0.09f * (1.0f - (float)patch.p[P_RESO] / 100.0f);
+    float relief = 0.35f + 0.65f * (float)patch.p[P_CUTOFF] / 127.0f, env = synth_env, gate = synth_gate;
+    float tex_f = 3.0f + (float)(patch.p[P_OSC] * 2 + 1) * (1.0f + 3.0f * (float)patch.p[P_WAVE] / 100.0f);
+    float tex_a = 0.04f + 0.05f * (float)patch.p[P_WAVE] / 100.0f;
+    uint32_t c, r, k;
+    if (synth_fired != home_fired) {     /* a step played: a wave at its note */
+        float span = 12.0f * (float)patch.p[P_SPAN], x = ((float)synth_note - (float)(int32_t)(synth_root + 0.5f)) / span;
+        home_fired = synth_fired;
+        for (k = 0; k < HRIP; k++)
+            if (!rip[k].on || rip[k].age > 30.0f)
+                break;
+        if (k == HRIP)
+            k = 0;
+        rip[k].on = 1;
+        rip[k].age = 0.0f;
+        rip[k].x = 0.08f + 0.84f * fm_clampf(x, 0.0f, 1.0f);
+    }
+    home_tick++;
+    for (c = 0; c < HW; c++) {
+        float x = (float)c / (float)(HW - 1u), h = 0.0f;
+        for (k = 0; k < S_N; k++) {      /* the sources' hills */
+            float d = x - ((float)k + 0.5f) / (float)S_N;
+            h += synth_src[k] * fm_expf(-d * d / (2.0f * sig * sig));
+        }
+        h = h * 0.55f * relief + 0.12f * env;
+        h += tex_a * fm_sinf(tex_f * x * 6.2831853f + (float)home_tick * 0.21f);   /* the oscillator's ripple */
+        for (k = 0; k < HRIP; k++) {     /* the notes' waves */
+            float d, ring;
+            if (!rip[k].on)
+                continue;
+            d = fm_fabsf(x - rip[k].x) - rip[k].age * 0.035f;
+            ring = fm_expf(-d * d / 0.0025f) * fm_expf(-rip[k].age * 0.12f);
+            h += 0.45f * ring;
+        }
+        row[c] = h * (0.25f + 0.75f * gate);
+    }
+    for (k = 0; k < HRIP; k++)
+        if (rip[k].on && (rip[k].age += 1.0f) > 40.0f)
+            rip[k].on = 0;
+    for (r = 0; r + 1u < HD; r++)
+        for (c = 0; c < HW; c++)
+            home_h[r][c] = home_h[r + 1u][c];
+    for (c = 0; c < HW; c++)
+        home_h[HD - 1u][c] = row[c];
+    if (home_rows < HD)
+        home_rows++;
+}
+
+static uint16_t home_rgb(float h, float near)   /* a point's colour: by height, dimmer far away */
+{
+    static const uint8_t ST[4][3] = {{70, 40, 140}, {40, 120, 230}, {110, 230, 255}, {255, 215, 150}};
+    float t = fm_clampf(h, 0.0f, 1.0f) * 3.0f, f, l = 0.3f + 0.7f * near;
+    uint32_t i = (uint32_t)t;
+    uint8_t c[3];
+    if (i >= 3u)
+        i = 2u;
+    f = t - (float)i;
+    for (uint32_t k = 0; k < 3u; k++)
+        c[k] = (uint8_t)(((float)ST[i][k] + ((float)ST[i + 1u][k] - (float)ST[i][k]) * f) * l);
+    return RGB(c[0], c[1], c[2]);
+}
+
+/* the field drawn into the canvas, which shows the screen's rows y0 .. y0 + its height */
+static void home_points(int32_t y0, int32_t hgt)
+{
+    uint32_t r, c;
+    for (r = HD - home_rows; r < HD; r++) {   /* back to front: the near points over the far */
+        float near = (float)r / (float)(HD - 1u);
+        int32_t sz = 1 + (int32_t)(near * 2.2f);
+        for (c = 0; c < HW; c++) {
+            float h = home_h[r][c];
+            /* isometric: across the row to the lower right, back in time to the upper right; centred (c - r runs
+             * -23 .. 28, its middle 2.5), 4.5 pixels across and 2.25 down a step */
+            int32_t x = 120 + (((int32_t)c - (int32_t)r) * 9 - 22) / 2;
+            int32_t y = 80 + (((int32_t)c + (int32_t)r) * 9) / 4 - (int32_t)(h * 70.0f) - y0;
+            if (y < -3 || y >= hgt + 3)
+                continue;
+            cv_rect(x - sz / 2, y - sz / 2, sz, sz, home_rgb(h, near));
+        }
+    }
+}
+
+static void draw_home(uint32_t now)
+{
+    static uint32_t frames, lit_until, fired_seen;
+    char t[40], n[24];
+    static const char *const PC[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    int32_t rnote = (int32_t)(synth_root + 0.5f);
+    if ((frames++ & 1u) == 0u)           /* a new row every other frame: ~10 a second */
+        home_row();
+    if (synth_fired != fired_seen) {
+        fired_seen = synth_fired;
+        lit_until = now + 90u;
+    }
+    synth_peak = 0.0f;                   /* (the meter's, read elsewhere: kept from piling up) */
+    /* the top half: the name, the note and the tempo, the field's back */
+    cv_begin(240, 120, C_BLACK);
+    home_points(0, 120);
+    if (now < ui.msg_until) {
+        int32_t x = cv_text(8, 6, &FONT_B, ui.msg[0], C_WHITE);
+        cv_text(x + 8, 6, &FONT_B, ui.msg[1], C_HI);
+    } else {
+        cv_text(8, 6, &FONT_B, "ETHER", RGB(150, 210, 255));
+        t[0] = 0;
+        note_text(synth_fired ? synth_note : rnote, n);
+        text_cat(t, n);
+        text_cat(t, "  ");
+        if (clock_ext) {
+            text_cat(t, ext_paused ? "STOP " : "EXT ");
+            int_text(clock_bpm_x10 / 10u, n);
+        } else {
+            text_cat(t, ext_paused ? "STOP " : "");
+            int_text(patch.p[P_TEMPO], n);
+        }
+        text_cat(t, n);
+        cv_text(222 - text_w(&FONT_XS, t), 8, &FONT_XS, t, synth_on ? C_HI : C_DIM);
+        cv_rect(226, 12, 6, 6, now < lit_until ? C_WHITE : C_LINE);
+    }
+    cv_blit(0, 0);
+    /* the bottom half: the field's front, the key */
+    cv_begin(240, 120, C_BLACK);
+    home_points(120, 120);
+    t[0] = 0;
+    text_cat(t, PC[(rnote % 12 + 12) % 12]);
+    text_cat(t, " ");
+    param_text(P_SCALE, n);
+    text_cat(t, n);
+    cv_text(8, 98, &FONT_XS, t, C_WHITE);
+    if (!synth_on)
+        cv_text(232 - text_w(&FONT_XS, "OFF"), 98, &FONT_XS, "OFF", C_DIM);
+    cv_blit(0, 120);
+}
+
+void app_ui_init(void)
+{
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    win_t0 = plat_ms();
+    ui.full = 1;
+}
+
+void app_frame(void)
+{
+    uint32_t now = plat_ms();
+    input();
+    air_poll((uint32_t)patch.p[P_CHANNEL]);
+    air_window(now, patch.p[P_RANGE]);
+    if (now - ui.drawn >= 50u || ui.full) {   /* 20 a second */
+        ui.drawn = now;
+        ui.full = 0;
+        if (ui.page == PG_HOME) {
+            draw_home(now);
+        } else {
+            draw_header(now);
+            draw_page();
+            draw_air();
+        }
+    }
+    ann_tick(now);
+}
+
+#ifdef PLAT_HOST
+int app_expect(const char *what, int *got)
+{
+    if (!strcmp(what, "page"))
+        *got = ui.page;
+    else if (!strcmp(what, "root"))
+        *got = (int)(synth_root + 0.5f);
+    else if (!strcmp(what, "on"))
+        *got = synth_on;
+    else if (!strcmp(what, "air_ok"))
+        *got = air_ok;
+    else if (!strcmp(what, "dirty"))
+        *got = dirty;
+    else if (!strcmp(what, "steps"))
+        *got = (int)synth_steps;
+    else if (!strcmp(what, "fired"))
+        *got = (int)synth_fired;
+    else if (!strcmp(what, "note"))
+        *got = synth_note;
+    else if (!strcmp(what, "pulses"))
+        *got = (int)pulses;
+    else if (!strcmp(what, "ext"))
+        *got = clock_ext;
+    else if (!strcmp(what, "div"))
+        *got = div_now;
+    else if (!strcmp(what, "gaps"))
+        *got = (int)synth_gaps;
+    else if (!strcmp(what, "dthrows"))
+        *got = (int)synth_dthrows;
+    else if (!strcmp(what, "rthrows"))
+        *got = (int)synth_rthrows;
+    else if (what[0] == 'p' && what[1] >= '0' && what[1] <= '9')
+        *got = patch.p[atoi(what + 1) % P_N];
+    else
+        return 0;
+    return 1;
+}
+#endif

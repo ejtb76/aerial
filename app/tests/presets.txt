@@ -1,0 +1,54 @@
+# ETHER: presets on the keys. SAVE held + key 3 keeps the patch there (and key 20: the second store object); the cutoff
+# and the scale changed; SEL + key 3 loads it: the cutoff back, the scale kept (the key you play in). An empty key says
+# so. Kept over a restart. SAVE alone still keeps the power-on patch. P_CUTOFF is p17, P_SCALE p2
+turn SELECT 1                    # (from ETHER, the landing page, to MOD MATRIX: as the pages ran before it)
+wait 2500
+expect p17 72
+press SAVE
+key 3 down
+key 3 up
+wait 300
+leds
+release SAVE
+wait 300
+press SAVE
+key 20 down
+key 20 up
+release SAVE
+wait 300
+turn SELECT 3
+spin K1 30
+turn PRESET 2
+wait 300
+expect p17 >100
+expect p2 10
+press SEL
+key 3 down
+key 3 up
+wait 300
+leds
+release SEL
+wait 300
+expect p17 72
+expect p2 10
+expect root 45
+press SEL
+key 5 down
+key 5 up
+release SEL
+wait 300
+expect p17 72
+reboot
+wait 2500
+spin K1 20
+wait 200
+expect p17 >90
+press SEL
+key 20 down
+key 20 up
+release SEL
+wait 300
+expect p17 72
+tap SAVE
+wait 300
+expect dirty 0

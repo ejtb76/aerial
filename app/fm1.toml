@@ -1,0 +1,17 @@
+# ETHER's build settings (fm1-base's tools/build.py, through ./build.sh)
+name = "ETHER"                 # APP_NAME is in app.h; this names the build's files: ether.fwsc
+id_prefix = "FM-1_819"         # package identity: dev FM-1_81900. Free in the hub's catalogue (2026-11-25; 817 and
+                               # 818 are taken, 818 is GABBERKIX's): claim FM-1_819\d{6} if ETHER is ever submitted
+usb_manufacturer = "ETHER"
+usb_product = "ETHER FM-1"
+include = ["synth", "clock"]
+o2 = ["synth/*.c", "clock/*.c"]   # the sound and the clock follower, at -O2
+ble = true                     # the radio: the own Bluetooth stack starts it (Bluetooth MIDI comes with it)
+ble_stack = "own"
+ble_midi_time = true           # Bluetooth MIDI by the sender's time: a clock over Bluetooth without its bunching
+wifi = true
+wifi_stack = "own"             # fm1-base's own Wi-Fi: ETHER takes the receiver's frames itself (air.c)
+usb_audio_in = false           # (Wi-Fi needs the RAM)
+usb_audio_out = false
+licence = "GPL-3.0-only"
+author = "Presethead"
