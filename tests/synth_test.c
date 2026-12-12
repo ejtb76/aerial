@@ -22,6 +22,10 @@ static void wav_write(const char *path, const int32_t *lr, uint32_t frames)
     FILE *f = fopen(path, "wb");
     uint32_t bytes = frames * 4u, v;
     uint16_t h;
+    if (!f) {                            /* (no folder for it: the numbers are the test, the file only a listen) */
+        printf("(no %s written)\n", path);
+        return;
+    }
     fwrite("RIFF", 1, 4, f); v = 36 + bytes; fwrite(&v, 4, 1, f); fwrite("WAVEfmt ", 1, 8, f);
     v = 16; fwrite(&v, 4, 1, f); h = 1; fwrite(&h, 2, 1, f); h = 2; fwrite(&h, 2, 1, f);
     v = 44100; fwrite(&v, 4, 1, f); v = 44100 * 4; fwrite(&v, 4, 1, f); h = 4; fwrite(&h, 2, 1, f);
@@ -115,7 +119,7 @@ int main(void)
         if (peak >= 1.0)
             fails++;
         (void)maxstep;
-        wav_write("build/s/steps.wav", out, frames);
+        wav_write("build/tests/steps.wav", out, frames);
     }
     /* 4. the delay on the beat: one note at 120 BPM, DLY TIME 1/8. (0.75 beat = 0.375 s), the delay alone (send 100,
      * no feedback, no reverb, no crackle, no burst): the echo's peak 0.375 s after the note's */
