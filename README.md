@@ -6,6 +6,15 @@ the steps of a clock (ETHER's own, or a MIDI clock it follows). They also move t
 crackle, the crusher and the effects. The keys choose the root and so the key, so ETHER fits with what else is
 playing.
 
+- **Install:** [ejtb76.github.io/ether](https://ejtb76.github.io/ether/) (Chrome or Edge, FM-1 on USB); or with
+  Python, see [Installing](#installing)
+- **Identity:** `FM-1_819XXYYZZ` (0.1.0 is `FM-1_819000100`)
+- **Licence:** GPL-3.0-only (see [LICENSE](LICENSE)). Every sound is synthesized.
+- **Built on:** [fm1-base](https://github.com/charlesvestal/fm1-base) and felucca-bsp, from Felucca by Leo Kuroshita
+  (Hügelton Instruments), with fm1-base's own Bluetooth and Wi-Fi stacks from Optimist by Henri David. Its installer
+  can always put M-VAVE's own firmware back.
+- **The air:** ETHER only listens to Wi-Fi. It never joins a network and sends nothing over it.
+
 ## The air: five sources
 
 ETHER never joins a network. It listens to one Wi-Fi channel and turns what it hears into five sources:
@@ -265,7 +274,19 @@ reading's mean and standard deviation per marker side by side, and which reading
 
 ## Installing
 
-Over USB from Windows (Python with mido and python-rtmidi):
+1. Open **https://ejtb76.github.io/ether/** in Chrome or Edge and connect the FM-1 by USB with a cable that carries
+   data.
+2. Choose **Install** and follow the page. Don't unplug the FM-1 until the page says Done; if the install stops, plug
+   it back in and press Install again: it carries on.
+3. To leave ETHER, use the same page: **Back to the stock firmware**, or install any other firmware.
+
+Each release on GitHub has the firmware as `ether-X.Y.Z.fwsc`, for other installers such as The Firmware Hub.
+
+**What it keeps:** the patch, the 27 presets and the Wi-Fi record, in the FM-1's flash outside the firmware (offsets
+0xD2000 to 0xD9FFF): they survive a restart and an update of ETHER. ETHER does not read other firmwares' projects or
+samples, and another firmware may erase its presets.
+
+Over USB with Python instead (mido and python-rtmidi):
 
 ```
 python base/tools/fm1_install.py app/build/ether.fwsc

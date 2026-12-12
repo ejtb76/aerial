@@ -4,9 +4,17 @@
   "name": "ETHER",
   "author": "Presethead",
   "license": "GPL-3.0-only",
+  "tagline": "A synth for the FM-1 that the Wi-Fi air plays",
+  "description": "ETHER turns the M-VAVE FM-1 into a synth that the Wi-Fi air plays: what the radio hears on one channel, through a mod matrix, chooses notes in a scale or chord on a clock and moves the sound.",
+  "tags": ["synth", "generative", "sequencer", "ambient"],
+  "install": "https://ejtb76.github.io/ether/install/",
+  "site": "https://ejtb76.github.io/ether/",
+  "source": "https://github.com/ejtb76/ether",
+  "screenshot": "app/site/img/screen.png",
   "hardware": {
     "models": ["FM-1"],
     "flash": ["856014", "B36014"],
     "features": ["bluetooth-midi", "wifi", "screen-reader"]
-  }
+  },
+  "credits": "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments), with fm1-base's own Bluetooth and Wi-Fi stacks from Optimist by Henri David."
 }
