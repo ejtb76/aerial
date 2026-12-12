@@ -3,7 +3,9 @@
  *
  * The steps: the app calls synth_step on every DIV of the clock (ours, or a MIDI clock followed). A step plays with
  * the chance DENSITY gives it (the matrix may move it). A step that plays takes a note of SCALE (a scale, or a chord:
- * its tones) from the root up to SPAN octaves, so the voice moves only in time and in key. Which note: ORDER AIR, the
+ * its tones) from the root up to SPAN octaves, so the voice moves only in time and in key. It slides there with the
+ * chance SLIDE gives (60 ms, in a straight line, landing on it), as a 303's slide; else it jumps at once, every note
+ * on its pitch. Which note: ORDER AIR, the
  * PITCH destination as it is then (0..1 over the span); UP, DOWN, UP/DN, the next tone of an arpeggio, the PITCH
  * destination moving the whole pattern along the tones; it starts the envelope (STEP mode) and, with the chance BURST gives, a noise burst. With the chances
  * DLY THROW and REV THROW it is thrown whole into the delay or the reverb, until the next step: bursts of echo and
@@ -68,7 +70,7 @@ const pinfo_t P_INFO[P_N] = {
     [P_SCALE] = {"SCALE", 0, SCALE_COUNT - 1, 8, SCALE_NAME},
     [P_SPAN] = {"SPAN", 1, 3, 2, 0},            /* octaves the matrix's PITCH reaches */
     [P_BURST] = {"BURST", 0, 100, 25, 0},       /* the chance a playing step has a noise burst (and its level) */
-    [P_GLIDE] = {"GLIDE", 0, 100, 3, 0},        /* 0 .. 3 s to a new note */
+    [P_SLIDE] = {"SLIDE", 0, 100, 10, 0},       /* the chance a played step slides to its note (else it jumps) */
     [P_TEMPO] = {"TEMPO", 40, 240, 110, 0},     /* ours, when no MIDI clock is followed */
     [P_GAP] = {"GAP", 0, 100, 8, 0},            /* the chance a step is silent, effects and all */
     [P_OSC] = {"OSC", 0, OSC_N - 1, 0, OSC_NAME},
@@ -146,6 +148,7 @@ volatile float synth_env;
 volatile float synth_gate = 1.0f;
 volatile float synth_peak;
 volatile int16_t synth_note;
+volatile float synth_pitch;
 volatile uint32_t synth_steps, synth_fired;
 volatile uint32_t synth_gaps, synth_dthrows, synth_rthrows;
 
@@ -163,7 +166,8 @@ static float rv_lp[4];
 static struct {
     float ph_a, ph_b, ph_s;              /* the oscillators' phases, 0..1 */
     float sl_a, sl_b;                    /* SYNC: the slaves' phases */
-    float note, target;                  /* the note as it glides, and the one it glides to (MIDI) */
+    float note, target;                  /* the note as it slides, and the one it slides to (MIDI) */
+    float slide_step;                    /* SLIDE: semitones a control step, toward target (0: there) */
     uint32_t rnd;                        /* the noise's state */
     float f1[2], f2[2];                  /* the filters' state (TPT SVF: two integrators each) */
     float env;
@@ -408,6 +412,10 @@ AI void take_step(const patch_t *pt)
         return;
     synth_fired++;
     v.target = quantize(pt, v.pitch_mod);
+    if (rnd01() * 100.0f < (float)pt->p[P_SLIDE] && v.target != v.note)   /* a slide: 60 ms to the note */
+        v.slide_step = (v.target - v.note) / (0.06f * SR / (float)CTL);
+    else
+        v.note = v.target, v.slide_step = 0.0f;   /* a jump: on its pitch at once */
     v.kp_exc = (uint32_t)(SR / (440.0f * fm_exp2f((v.target - 69.0f) / 12.0f)));   /* PLUCK: a period of noise */
     synth_note = (int16_t)v.target;
     if (pt->p[P_EMODE] == 1)
@@ -440,7 +448,7 @@ void synth_render(int32_t *lr, uint32_t n, float gain)
         uint32_t c;
         if (v.ctl_n == 0u) {             /* ---- the control step */
             const float dtc = (float)CTL / SR;
-            float cut, gl;
+            float cut;
             v.ctl_n = CTL;
             control(pt, dtc, mod);
             if (!v.init) {               /* (the first step: no glide from zero) */
@@ -452,8 +460,13 @@ void synth_render(int32_t *lr, uint32_t n, float gain)
             v.pitch_mod = mod[D_PITCH];  /* (taken as it is at a step) */
             v.density = fm_clampf((float)pt->p[P_DENSITY] / 100.0f + mod[D_DENSITY], 0.0f, 1.0f);
             v.burst_amt = fm_clampf((float)pt->p[P_BURST] / 100.0f + mod[D_BURST], 0.0f, 1.0f);
-            gl = pt->p[P_GLIDE] <= 0 ? 1.0f : 1.0f - fm_expf(-dtc / (3.0f * (float)pt->p[P_GLIDE] / 100.0f / 4.0f));
-            v.note = glide1(v.note, v.target, gl);
+            if (v.note != v.target) {    /* a slide: a straight line, landing on the note exactly */
+                float d = v.target - v.note;
+                if (v.slide_step == 0.0f || fm_fabsf(d) <= fm_fabsf(v.slide_step))
+                    v.note = v.target, v.slide_step = 0.0f;
+                else
+                    v.note += v.slide_step;
+            }
             cut = (float)pt->p[P_CUTOFF] / 127.0f * 9.8f + mod[D_CUTOFF] * 6.0f +
                   (float)pt->p[P_ENVCUT] / 100.0f * 6.0f * v.env;
             v.cut_oct = glide1(v.cut_oct, fm_clampf(cut, 0.0f, 9.8f), a_ctl);
@@ -514,7 +527,8 @@ void synth_render(int32_t *lr, uint32_t n, float gain)
             v.k = 2.0f - 1.94f * v.reso;
             v.a1 = 1.0f / (1.0f + v.g * (v.g + v.k));
             v.comp = 0.75f + 0.125f * v.k;
-            {                            /* the oscillators' steps from the note (it glides a control step at a time) */
+            synth_pitch = v.note;
+            {                            /* the oscillators' steps from the note (it slides a control step at a time) */
                 float hz = 440.0f * fm_exp2f((v.note - 69.0f) / 12.0f);
                 float cents = v.det * v.det * 60.0f, iv = INTERVAL_SEMI[pt->p[P_INTERVAL] % 5];
                 v.dt_a = fm_clampf(hz * fm_exp2f(-cents / 2400.0f) / SR, 0.0f, 0.45f);

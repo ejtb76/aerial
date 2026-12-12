@@ -294,6 +294,39 @@ int main(void)
                 fails++;
         }
     }
+    /* 9. SLIDE: at 0 every played step is on its pitch from its first control step; at 100 it slides, on its way after
+     * 1 ms and landing exactly on the note within 70 ms */
+    synth_defaults(&pt);
+    pt.p[P_DENSITY] = 100; pt.p[P_ORDER] = 1; pt.p[P_SCALE] = 14; pt.p[P_SPAN] = 1; pt.p[P_GAP] = 0;
+    synth_root = 45.0f;
+    {
+        int32_t blk[2 * 3200];
+        int off = 0, moving = 0, landed = 0;
+        pt.p[P_SLIDE] = 0;
+        synth_init();
+        synth_render(blk, 64, 0.5f);
+        for (int k = 0; k < 40; k++) {
+            synth_step();
+            synth_render(blk, 32, 0.5f);         /* (two control steps) */
+            if (synth_pitch != (float)synth_note)
+                off++;
+            synth_render(blk, 3000, 0.5f);
+        }
+        pt.p[P_SLIDE] = 100;
+        for (int k = 0; k < 40; k++) {
+            synth_step();
+            synth_render(blk, 44, 0.5f);         /* 1 ms */
+            if (synth_pitch != (float)synth_note)
+                moving++;
+            synth_render(blk, 3087, 0.5f);       /* to 70 ms */
+            if (synth_pitch == (float)synth_note)
+                landed++;
+        }
+        printf("slide 0: %d of 40 notes off pitch after a step (expected 0); slide 100: %d of 40 on their way after 1 ms, "
+               "%d of 40 landed exactly by 70 ms (expected 40, 40)\n", off, moving, landed);
+        if (off || moving < 40 || landed < 40)
+            fails++;
+    }
     printf(fails ? "FAIL (%d)\n" : "ok\n", fails);
     return fails != 0;
 }

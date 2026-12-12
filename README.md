@@ -98,6 +98,9 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
   pentatonic major, pentatonic minor, blues, chromatic), then eleven chords (MAJ, MIN, MAJ7, MIN7, DOM7, SUS2, SUS4,
   ADD9, MIN9, DIM7, 5TH). With a chord the notes are its tones only, and every key you press is a new chord on that
   root: play a chord progression on the keys.
+- **SLIDE:** the chance that a step that plays slides to its note, as a 303's slide: in 60 ms, in a straight line,
+  landing exactly on the note. Every other step jumps to its note at once, so every note is on its pitch. (Before,
+  this was GLIDE, a time; a patch saved then reads its GLIDE as the chance.)
 - **ORDER:** which note a step plays. AIR: the matrix's PITCH as it is then (0 the root, a full amount the top of the
   span). UP, DOWN, UP/DN: an arpeggio, the next tone of the scale or chord at every step that plays, over SPAN
   octaves; the matrix's PITCH moves the whole pattern along the tones, so the air still plays it.
@@ -113,7 +116,7 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
 ## The sound
 
 - **The voice:** two oscillators of the type OSC, DETUNE between them, an INTERVAL for the second (unison, +5th,
-  +oct, -oct, +4th), a sine SUB an octave down, NOISE, GLIDE to each new note, VOLUME. WAVE moves each type's
+  +oct, -oct, +4th), a sine SUB an octave down, NOISE, VOLUME. WAVE moves each type's
   character, and it is a matrix destination:
 
   | OSC | WAVE 0 | WAVE 100 |
@@ -160,7 +163,7 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
 
 | Page | K1-K4 | SEL held + K1-K4 |
 | --- | --- | --- |
-| **STEP** | DIV, DENSITY, ORDER, SPAN | BURST, GAP, GLIDE, TEMPO |
+| **STEP** | DIV, DENSITY, ORDER, SPAN | BURST, GAP, SLIDE, TEMPO |
 | **VOICE** | OSC, WAVE, DETUNE, INTERVAL | SUB, NOISE, CRUSH, VOLUME |
 | **FILTER** | CUTOFF, RESO, TYPE, DRIVE | ENV>CUT |
 | **ENVELOPE** | MODE (DRONE, STEP), ATTACK, DECAY, FLOOR | |
@@ -185,7 +188,8 @@ flash (offsets 0xD4000 and 0xD2000) and survive a restart and an update of ETHER
   so the melody never falls quiet.
 - **Smoothing:** 0 to 80, and PITCH's 0 to 30, so the notes follow their source.
 - **On any other page:** that page's values within musical bounds. TEMPO, SCALE, VOLUME, the effects' LEVELs, the
-  channel and RANGE stay as they are; GAP goes no higher than 30.
+  channel and RANGE stay as they are; GAP goes no higher than 30, SLIDE no higher than 30 %, DETUNE no higher than
+  35 (about 7 cents: width without a sour beat).
 - **SEL + ARP:** takes the last throw back.
 
 The header shows the note playing, the tempo (or EXT and the tempo followed, or STOP), and a dot that lights on every

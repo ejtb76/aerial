@@ -307,7 +307,7 @@ static const char *const PAGE_NAME[PG_N] = {"ETHER", "MOD MATRIX", "STEP", "VOIC
 static const int8_t PAGE_P[PG_N][8] = {   /* top row K1-K4, then SEL + K1-K4 */
     {NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE},
     {NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE},
-    {P_DIV, P_DENSITY, P_ORDER, P_SPAN, P_BURST, P_GAP, P_GLIDE, P_TEMPO},   /* (SCALE: PRESETS, on any page) */
+    {P_DIV, P_DENSITY, P_ORDER, P_SPAN, P_BURST, P_GAP, P_SLIDE, P_TEMPO},   /* (SCALE: PRESETS, on any page) */
     {P_OSC, P_WAVE, P_DETUNE, P_INTERVAL, P_SUB, P_NOISE, P_CRUSH, P_VOLUME},
     {P_CUTOFF, P_RESO, P_FTYPE, P_DRIVE, P_ENVCUT, NONE, NONE, NONE},
     {P_EMODE, P_ATTACK, P_DECAY, P_FLOOR, NONE, NONE, NONE, NONE},
@@ -413,10 +413,10 @@ static void param_text(int32_t p, char *t)   /* a parameter's value as the page 
         text_cat(t, n);
         text_cat(t, "MS");
         return;
-    case P_GLIDE:
-        int_text(v * 30, n);             /* (3 s at 100) */
+    case P_SLIDE:
+        int_text(v, n);
         text_cat(t, n);
-        text_cat(t, "MS");
+        text_cat(t, "%");
         return;
     case P_LFORATE: {
         int32_t mhz = (int32_t)(10.0f * fm_powf(1000.0f, (float)v / 100.0f));
@@ -532,8 +532,8 @@ static int32_t dice_in(int32_t lo, int32_t hi) { return lo + (int32_t)dice((uint
 /* each parameter's throw: lo .. hi; {0, 0}: never thrown (the tempo, the scale, the levels, the channel, ...) */
 static const int16_t DICE[P_N][2] = {
     [P_DIV] = {1, 7}, [P_DENSITY] = {25, 100}, [P_SPAN] = {1, 3}, [P_ORDER] = {0, 3}, [P_BURST] = {0, 70}, [P_GAP] = {0, 30},
-    [P_GLIDE] = {0, 40},
-    [P_OSC] = {0, 8}, [P_WAVE] = {0, 100}, [P_DETUNE] = {0, 70}, [P_INTERVAL] = {0, 4}, [P_SUB] = {0, 80},
+    [P_SLIDE] = {0, 30},
+    [P_OSC] = {0, 8}, [P_WAVE] = {0, 100}, [P_DETUNE] = {0, 35}, [P_INTERVAL] = {0, 4}, [P_SUB] = {0, 80},
     [P_NOISE] = {0, 40}, [P_CRUSH] = {0, 50},
     [P_CUTOFF] = {40, 110}, [P_RESO] = {0, 85}, [P_FTYPE] = {0, 2}, [P_DRIVE] = {0, 70}, [P_ENVCUT] = {-40, 80},
     [P_EMODE] = {0, 1}, [P_ATTACK] = {0, 60}, [P_DECAY] = {20, 90}, [P_FLOOR] = {0, 50},

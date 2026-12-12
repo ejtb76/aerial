@@ -10,7 +10,7 @@
 
 /* the patch's parameters, each an integer in its own range (synth.c P_INFO: name, range, default) */
 enum {
-    P_DIV, P_DENSITY, P_SCALE, P_SPAN, P_BURST, P_GLIDE, P_TEMPO, P_GAP,
+    P_DIV, P_DENSITY, P_SCALE, P_SPAN, P_BURST, P_SLIDE, P_TEMPO, P_GAP,
     P_OSC, P_WAVE, P_DETUNE, P_INTERVAL, P_SUB, P_NOISE, P_CRACKLE, P_CRUSH, P_VOLUME,
     P_CUTOFF, P_RESO, P_FTYPE, P_DRIVE, P_ENVCUT,
     P_EMODE, P_ATTACK, P_DECAY, P_FLOOR,
@@ -72,5 +72,6 @@ extern volatile float synth_env;         /* the envelope, 0..1 */
 extern volatile float synth_gate;        /* the gap's gate: 0 while a step is silent, 1 open */
 extern volatile float synth_peak;        /* the output's peak since the app last cleared it (0..1 full scale) */
 extern volatile int16_t synth_note;      /* the note the voice is on (quantized), a MIDI note */
+extern volatile float synth_pitch;       /* the pitch sounding now (a MIDI note, fractions while it slides) */
 extern volatile uint32_t synth_steps, synth_fired;   /* the clock's steps, and those that played */
 extern volatile uint32_t synth_gaps, synth_dthrows, synth_rthrows;   /* steps silenced; thrown to the delay, the reverb */
