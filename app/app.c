@@ -12,7 +12,7 @@
  *                   held + ARP: the last throw undone
  *   keys            the root: the scale's tonic and its lowest note (in STEP mode a key also starts the envelope)
  *   OCT- / OCT+     the keys an octave down / up
- *   PLAY            the voice on / off (a fade); after a MIDI clock's Stop, PLAY off and on runs ours again
+ *   PLAY            the voice on / off (a fade); after a MIDI clock's Stop (the voice off), PLAY runs ours again
  *   SAVE            keep the patch (it loads at power-on); SAVE held + a key: the patch kept as that key's preset (27)
  *   SEL + a key     load that key's preset: the sound, the matrix and the scale (the root, the tempo and the channel
  *                   stay as they are); SEL held + ARP takes it back
@@ -165,9 +165,9 @@ void app_init(void)
  *   From outside (MIDI clock over USB, the TRS jack or Bluetooth): the tick reads each pulse with the time it came in
  *     (plat_midi_in_t24: Bluetooth's at its sender's time) and gk_clock.c's delay-locked loop (GABBERKIX's, Amenity's
  *     and FMLarynx's) turns those times into a smooth time line; the pulses are taken on that line, so USB's frames, a
- *     DAW's buffers and Bluetooth's bunching do not reach the steps. A Start: the first pulse after it is a step (the
- *     bar's first); Continue goes on where it was; Stop: the steps wait (the voice holds its note) until a Start, or
- *     PLAY off and on (ours again). Half a second without pulses and no Stop: ours runs on.
+ *     DAW's buffers and Bluetooth's bunching do not reach the steps. A Start: the voice on (however it was stopped),
+ *     the first pulse after it a step (the bar's first); Continue the same, going on where it was; Stop: the voice off,
+ *     the steps wait until a Start, or PLAY (ours again). Half a second without pulses and no Stop: ours runs on.
  * While ours runs, its pulses go out to USB and Bluetooth, each at the time it is heard (out_at, sent by the tick), so
  * another FM-1 or a DAW follows the sound: PLAY on sends Start (and our bar starts again with it), PLAY off Stop. What
  * comes in goes on to the other outputs at once (THRU), never back where it came from; incoming pulses are held back
@@ -251,15 +251,18 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     int follow, int_run;
     gk_follow_read(&f);
     follow = f.state == CLOCK_ARMED || f.state == CLOCK_RUNNING;
-    if (f.state != CLOCK_OFF && f.start != seen_start) {   /* a Start or Continue from outside */
+    if (f.state != CLOCK_OFF && f.start != seen_start) {   /* a Start or Continue from outside: the voice on */
         seen_start = f.start;
         ext_k = 0;
         ext_paused = 0;
+        synth_on = 1;                    /* (as PLAY: stopped by PLAY or by a Stop, a Start plays again) */
         if (!f.resume)                   /* Start: a step at the first pulse */
             pulse_n = 0;
     }
-    if (f.state == CLOCK_STOPPED && was_state != CLOCK_STOPPED)
+    if (f.state == CLOCK_STOPPED && was_state != CLOCK_STOPPED) {   /* a Stop from outside: the steps wait, the voice off */
         ext_paused = 1;
+        synth_on = 0;
+    }
     was_state = f.state;
     if (resume_req) {
         resume_req = 0;

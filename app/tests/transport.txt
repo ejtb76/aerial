@@ -1,0 +1,24 @@
+# ETHER: the transport from outside. PLAY off (the voice off); a Start and a MIDI clock from USB: the voice on, the
+# steps on the clock (EXT); a Stop: the voice off, the steps wait; a Start again: on again; then PLAY after a Stop:
+# ours again
+wait 1500
+tap PLAY
+wait 400
+expect on 0
+midi FA 0 0
+clock 48
+expect on 1
+expect ext 1
+midi FC 0 0
+wait 100
+expect on 0
+expect steps >3
+midi FA 0 0
+clock 24
+expect on 1
+midi FC 0 0
+wait 800
+expect on 0
+tap PLAY
+wait 300
+expect on 1

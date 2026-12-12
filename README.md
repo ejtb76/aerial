@@ -119,9 +119,11 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
   tonic and its lowest note: press A with SCALE on MINOR for A minor. A MIDI note does the same.
 - **The clock:** ETHER runs on its own TEMPO (40 to 240 BPM) until a MIDI clock comes in (USB, the TRS jack or
   Bluetooth). Then it follows that clock, with the delay-locked loop GABBERKIX, Amenity and FMLarynx use; the header
-  shows EXT and the tempo found. A Start puts a step on its first pulse, and Continue goes on where it was. After a
-  Stop the steps wait (the header shows STOP) until the next Start, or until you press PLAY off and on to go back to
-  ETHER's own tempo. Half a second without pulses and no Stop: ETHER's own clock runs on.
+  shows EXT and the tempo found. A Start puts a step on its first pulse, and Continue goes on where it was. A Start
+  always turns the voice on, however ETHER was stopped (by a Stop or by PLAY); it fades in within 30 ms, so the first
+  beat is there. After a Stop the voice fades out and the steps wait (the header shows STOP), until the next Start or
+  until you press PLAY to go back to ETHER's own tempo. Half a second without pulses and no Stop: ETHER's own clock
+  runs on.
 - **Sending the clock:** while ETHER runs on its own tempo, it sends MIDI clock to USB and Bluetooth, each pulse at
   the moment it is heard, so another FM-1 (GABBERKIX, FMLarynx, Amenity) or a DAW follows ETHER. PLAY on sends
   Start, and ETHER's bar starts again with it; PLAY off sends Stop.

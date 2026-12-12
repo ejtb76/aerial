@@ -519,7 +519,8 @@ void synth_render(int32_t *lr, uint32_t n, float gain)
                 synth_env = v.env;
                 synth_gate = v.gate;
             }
-            v.fade = glide1(v.fade, synth_on ? 1.0f : 0.0f, 1.0f - fm_expf(-dtc / 0.3f));
+            v.fade = glide1(v.fade, synth_on ? 1.0f : 0.0f,   /* in 30 ms (a Start's first beat is there), out in 300 */
+                            synth_on ? 1.0f - fm_expf(-dtc / 0.03f) : 1.0f - fm_expf(-dtc / 0.3f));
             /* the filters' coefficients (TPT state-variable, Zavalishin): g from the cutoff, k the damping (Q from 0.5
              * to ~16), the input scaled by k / 8 + 0.75 so a resonant peak does not lift the level much (FMLarynx's
              * lesson: steady volume) */
