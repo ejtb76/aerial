@@ -17,6 +17,8 @@
  *   SEL + a key     load that key's preset: the sound, the matrix and the scale (the root, the tempo and the channel
  *                   stay as they are); SEL held + ARP takes it back
  *   REC             a marker in the computer's log (tools/ether_log.py)
+ *   EDIT            the connections page, and back: Bluetooth MIDI devices (SELECT the cursor, SAVE connects or lets
+ *                   go), the USB port's role (SAVE: DEVICE or HOST), the MIDI channel the notes are heard on (K1)
  *   MIDI in         a note sets the root (USB, TRS, Bluetooth); clock, Start, Continue and Stop are followed
  *
  * Under every page the air moves: the five readings and the synth's two own sources as bars, 0..1 as the matrix takes
@@ -43,6 +45,14 @@ static keep_t keep;                      /* (the save's buffer) */
 static int8_t octave;                    /* -2 .. +2 */
 static uint8_t root_key = 4;             /* the key the root came from (lit): A (A2) */
 static uint8_t dirty;                    /* changed since SAVE: SAVE is lit */
+static volatile uint8_t midi_ch;         /* the notes heard: 0 every channel, 1..16 that one (kept with SAVE) */
+/* the settings beside the patch: the MIDI channel the notes are heard on */
+#define SETTINGS_MAGIC 0x45545331u       /* "ETS1" */
+typedef struct {
+    uint32_t magic;
+    uint8_t midi_ch;
+    uint8_t rsv[3];
+} settings_t;
 
 /* the presets: one a key (27), in two store objects (one holds 3840 bytes at most): keys 0..13, 14..26 */
 #define PRESET_N NKEYS
@@ -64,7 +74,7 @@ static void patch_check(patch_t *pt)     /* every value in its range */
     for (i = 0; i < P_N; i++)
         pt->p[i] = (int16_t)clamp(pt->p[i], P_INFO[i].lo, P_INFO[i].hi);
     for (i = 0; i < NSLOT; i++) {
-        pt->slot[i][SL_SRC] = (int16_t)clamp(pt->slot[i][SL_SRC], 0, S_N);
+        pt->slot[i][SL_SRC] = (int16_t)clamp(pt->slot[i][SL_SRC], 0, SRC_N);
         pt->slot[i][SL_DST] = (int16_t)clamp(pt->slot[i][SL_DST], 0, D_N - 1);
         pt->slot[i][SL_AMT] = (int16_t)clamp(pt->slot[i][SL_AMT], -100, 100);
         pt->slot[i][SL_SMOOTH] = (int16_t)clamp(pt->slot[i][SL_SMOOTH], 0, 100);
@@ -138,6 +148,11 @@ void app_init(void)
         for (uint32_t i = 0; i < PRESET_HALF; i++)
             patch_check(&presets[h].p[i]);
     }
+    {                                    /* the MIDI channel */
+        settings_t st;
+        if (plat_store_load(OBJ_SETTINGS, &st, sizeof st) == (int)sizeof st && st.magic == SETTINGS_MAGIC)
+            midi_ch = (uint8_t)(st.midi_ch > 16u ? 0u : st.midi_ch);
+    }
     synth_init();
     synth_root = root_of(root_key);
     synth_patch = &patch;
@@ -152,7 +167,11 @@ void app_init(void)
  *     and FMLarynx's) turns those times into a smooth time line; the pulses are taken on that line, so USB's frames, a
  *     DAW's buffers and Bluetooth's bunching do not reach the steps. A Start: the first pulse after it is a step (the
  *     bar's first); Continue goes on where it was; Stop: the steps wait (the voice holds its note) until a Start, or
- *     PLAY off and on (ours again). Half a second without pulses and no Stop: ours runs on. */
+ *     PLAY off and on (ours again). Half a second without pulses and no Stop: ours runs on.
+ * While ours runs, its pulses go out to USB and Bluetooth, each at the time it is heard (out_at, sent by the tick), so
+ * another FM-1 or a DAW follows the sound: PLAY on sends Start (and our bar starts again with it), PLAY off Stop. What
+ * comes in goes on to the other outputs at once (THRU), never back where it came from; incoming pulses are held back
+ * while ours go out (no double clock). As GABBERKIX's, FMLarynx's and Amenity's. */
 #define HEARD_TICKS ((uint32_t)((uint64_t)APP_BLOCK * PLAT_TICKS_PER_US * 1000000u / 44100u))
 #define TICKS_PER_FRAME ((float)GK_TICK_HZ / 44100.0f)
 #define INT_PULSE 26460000u                     /* ours: a pulse is 44100 x 60 x 10 (frames x BPM x 10 x 24) */
@@ -166,6 +185,31 @@ static uint32_t int_acc;                        /* ours: frames x BPM x 10 x 24 
 static uint32_t ext_k;                          /* outside: the next pulse to take, counted from the Start's first */
 static uint8_t seen_start, was_state;
 static volatile uint32_t pulses;                /* pulses taken (the host's checks) */
+#define MIDI_TO (TO_USB | TO_BLE)               /* out: USB (or the device it hosts) and Bluetooth */
+enum { RQ_NONE, RQ_START, RQ_STOP };
+static volatile uint8_t play_req;               /* main loop asks the audio interrupt: PLAY's Start or Stop */
+static volatile uint8_t clock_sending;          /* ours runs, and goes out */
+/* what the audio interrupt sends goes with the time it is heard: the tick sends each then */
+enum { OUTQ = 64 };
+static struct { uint32_t at, pkt; } outq[OUTQ];
+static volatile uint32_t outq_w, outq_r;
+static volatile uint32_t clocks_out;            /* pulses sent (the host's checks) */
+static void out_at(uint32_t pkt, uint32_t at)   /* audio interrupt */
+{
+    uint32_t w = outq_w;
+    if (w - outq_r >= OUTQ)
+        return;
+    outq[w % OUTQ].at = at;
+    outq[w % OUTQ].pkt = pkt;
+    __asm__ volatile("" ::: "memory");
+    outq_w = w + 1u;
+}
+static void clock_out(uint32_t status, uint32_t at)   /* a realtime byte (CIN F) */
+{
+    out_at(0x0Fu | status << 8, at);
+    if (status == 0xF8u)
+        clocks_out++;
+}
 
 unsigned gk_tempo_x10(void) { return (unsigned)patch.p[P_TEMPO] * 10u; }
 
@@ -222,6 +266,20 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         ext_paused = 0;
     }
     int_run = !follow && !ext_paused;
+    {
+        uint8_t req = play_req;          /* PLAY: on ours, Start (the bar from its start) or Stop out */
+        if (req) {
+            play_req = RQ_NONE;
+            if (int_run && req == RQ_START) {
+                pulse_n = 0;
+                int_acc = INT_PULSE;     /* (Start, and its first pulse at once: a step) */
+                clock_out(0xFAu, now);
+            } else if (int_run && req == RQ_STOP) {
+                clock_out(0xFCu, now);
+            }
+        }
+    }
+    clock_sending = (uint8_t)int_run;
     if (f.state == CLOCK_RUNNING && f.per > 0.0f)   /* the tempo the steps run at: the delay's time follows it */
         synth_bpm = 6.0e8f / f.per / 10.0f;
     else
@@ -241,7 +299,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 uint32_t k = f.pulse + (uint32_t)(int32_t)(((float)(int32_t)(now - f.t0) - f.t0_frac) * f.inv_per);
                 while ((int32_t)(k - ext_k) > 0) {
                     ext_k++;
-                    pulse_n++;
+                    pulse_n = (pulse_n + 1u) % (96u * 3u);
                 }
                 continue;
             }
@@ -256,9 +314,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             done = at;
         }
         if (at < n) {                    /* a pulse here */
-            if (int_run)
+            if (int_run) {
                 int_acc -= INT_PULSE;
-            else
+                clock_out(0xF8u, now + (uint32_t)((float)at * TICKS_PER_FRAME));   /* (out when it is heard) */
+            } else
                 ext_k++;
             on_pulse();
             fired++;
@@ -276,7 +335,11 @@ void app_tick(void)
     unsigned bpm;
     int port;
     while (plat_midi_in(&pkt, &port)) {
-        uint32_t st = (pkt >> 8) & 0xFFu, d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
+        uint32_t st = (pkt >> 8) & 0xFFu, d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu, cin = pkt & 0xFu;
+        uint32_t from = plat_midi_in_from();
+        (void)port;
+        if (cin >= 2u && (cin < 4u || cin > 7u) && !(st == 0xF8u && clock_sending))
+            plat_midi_send(pkt & ~0xF0u, MIDI_TO & ~from);   /* THRU (not SysEx; cable 0: the jack's come in as 1) */
         if (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu) {
 #ifdef PLAT_HOST
             uint32_t stamp = now24();
@@ -287,16 +350,23 @@ void app_tick(void)
             int32_t age = (int32_t)(read - stamp);
             if (age > STAMP_OFF || age < -STAMP_OFF)   /* (FMLarynx's lesson: such a stamp is taken as read) */
                 stamp = read;
-            gk_midi_realtime(st, plat_midi_in_from(), stamp);
-        } else if ((st & 0xF0u) == 0x90u && d2) {
+            gk_midi_realtime(st, from, stamp);
+        } else if ((st & 0xF0u) == 0x90u && d2 && (!midi_ch || (st & 0x0Fu) == midi_ch - 1u)) {
             synth_root = (float)d1;
             if (patch.p[P_EMODE] == 1)
                 synth_trigger();
         }
     }
-    now = now24();
+    now = now24();                       /* (after the reads: their stamps may be later than the tick's start) */
     clock_ext = (uint8_t)gk_clock(&bpm, now);
     clock_bpm_x10 = (uint16_t)(bpm > 65535u ? 65535u : bpm);
+    while (outq_r != outq_w) {           /* what the audio interrupt sent, when it is heard */
+        uint32_t r = outq_r;
+        if ((int32_t)(now - outq[r % OUTQ].at) < 0)
+            break;
+        plat_midi_send(outq[r % OUTQ].pkt, MIDI_TO);
+        outq_r = r + 1u;
+    }
 }
 
 /* -------------------------------------------------------------------- pages --- */
@@ -349,6 +419,8 @@ static struct {
     uint32_t drawn;
     uint8_t full;                        /* everything again at the next draw */
     uint8_t save_down, save_used;        /* SAVE held; a key took it (a preset), so its release saves nothing */
+    uint8_t link, link_row;              /* the connections page is up; its cursor */
+    uint32_t link_sig, link_ms;          /* what it showed, and when (drawn again on a change) */
 } ui;
 
 static void text_cat(char *d, const char *s)
@@ -498,7 +570,7 @@ static void turn_slot(uint32_t k, int32_t e)
     int16_t *s = patch.slot[ui.slot];
     char t[24], n[12];
     if (k == 0)
-        s[SL_SRC] = (int16_t)clamp(s[SL_SRC] + (e > 0 ? 1 : -1), 0, S_N);
+        s[SL_SRC] = (int16_t)clamp(s[SL_SRC] + (e > 0 ? 1 : -1), 0, SRC_N);
     else if (k == 1)
         s[SL_DST] = (int16_t)clamp(s[SL_DST] + (e > 0 ? 1 : -1), 0, D_N - 1);
     else if (k == 2)
@@ -559,7 +631,7 @@ static void dice_matrix(void)
             sl[SL_SRC] = 0;
             continue;
         }
-        sl[SL_SRC] = (int16_t)(1 + dice(S_N));
+        sl[SL_SRC] = (int16_t)(1 + dice(SRC_N));
         if (i == 0) {
             d = D_PITCH;
         } else {
@@ -611,6 +683,8 @@ static void save_patch(void)
     keep.root_key = root_key;
     keep.pt = patch;
     if (plat_store_save(OBJ_PATCH, &keep, sizeof keep) == 0) {
+        settings_t st = {SETTINGS_MAGIC, midi_ch, {0, 0, 0}};
+        (void)plat_store_save(OBJ_SETTINGS, &st, sizeof st);   /* (the MIDI channel, with it) */
         dirty = 0;
         app_say("SAVED", "");
     } else {
@@ -657,16 +731,167 @@ static void preset_key(uint32_t k, int save)
     app_say("PRESET", t);
 }
 
+/* ---- the connections page (EDIT), as GABBERKIX's, FMLarynx's and Amenity's: the Bluetooth MIDI devices found (a
+ * row each, SAVE connects to the one under the cursor, or lets the one connected go), the USB port's role (SAVE: DEVICE
+ * for a computer, HOST for a MIDI device such as another FM-1), and the MIDI channel the notes are heard on (K1) */
+static const char *upper(const char *s)  /* a device's name as the screen's fonts have it: capitals */
+{
+    static char b[32];
+    uint32_t i;
+    for (i = 0; i < sizeof b - 1u && s[i]; i++)
+        b[i] = s[i] >= 'a' && s[i] <= 'z' ? (char)(s[i] - 32) : s[i];
+    b[i] = 0;
+    return b;
+}
+static int link_devrows(void) { return btdev_busy() || plat_ble_linked() ? 1 : btdev_count() ? btdev_count() : 1; }
+static int link_usb_row(void) { return link_devrows(); }
+static int link_ch_row(void) { return link_usb_row() + 1; }
+static const char *link_action(void)
+{
+    if (ui.link_row >= link_ch_row())
+        return "";
+    if (ui.link_row >= link_usb_row())
+        return plat_usb_host_state() == USBH_OFF ? "HOST" : "DEVICE";
+    return btdev_busy() ? "LET GO" : plat_ble_linked() ? "" : btdev_count() ? "CONNECT" : "";
+}
+static void link_enter(void)             /* SAVE on the connections page: its row's action */
+{
+    if (ui.link_row >= link_ch_row())
+        return;
+    if (ui.link_row >= link_usb_row()) {
+        plat_usb_host(plat_usb_host_state() == USBH_OFF);
+        return;
+    }
+    if (btdev_busy() || (btdev_count() && !plat_ble_linked())) {
+        int ev;
+        if (!btdev_busy())
+            btdev_choose(ui.link_row);
+        ev = btdev_save();
+        app_say(ev == BTDEV_CONNECTING ? "CONNECTING" : "BLUETOOTH",
+                ev == BTDEV_CONNECTING ? upper(btdev_name()) : btdev_word(ev));
+    }
+}
+static void ch_text(char *t)             /* the MIDI channel: "ALL", "10" */
+{
+    t[0] = 0;
+    if (midi_ch)
+        int_text(midi_ch, t);
+    else
+        text_cat(t, "ALL");
+}
+static void link_ch_turn(int32_t e)      /* K1 on the channel's row: ALL, 1 .. 16 (kept with SAVE) */
+{
+    char t[8];
+    midi_ch = (uint8_t)clamp((int)midi_ch + (e > 0 ? 1 : -1), 0, 16);
+    dirty = 1;
+    ch_text(t);
+    app_say("MIDI CHANNEL", t);
+}
+static void link_line(int32_t y, int row, const char *label, const char *text, uint16_t c)
+{
+    int on = ui.link_row == row;
+    if (label)
+        cv_text(6, y + 2, &FONT_XS, label, C_GRAY);
+    if (on)
+        cv_text(34, y + 2, &FONT_XS, ">", C_HI);
+    cv_text(44, y + 2, &FONT_XS, text, on ? C_HI : c);
+}
+static void link_draw(void)              /* in the page's place, under the header */
+{
+    char t[40], name[24];
+    int n = btdev_count(), u = plat_usb_host_state(), rows = link_devrows(), first, i;
+    int32_t y = 16;
+    cv_begin(240, 94, C_BLACK);
+    if (plat_ble_connected())
+        cv_text(234 - text_w(&FONT_XS, "COMPUTER: BT"), 2, &FONT_XS, "COMPUTER: BT", C_GRAY);
+    first = ui.link_row < rows ? (int)ui.link_row : rows - 2;   /* two device rows at most, the cursor's seen */
+    first = first > rows - 2 ? rows - 2 : first;
+    first = first < 0 ? 0 : first;
+    if (btdev_busy()) {
+        t[0] = 0;
+        text_cat(t, upper(btdev_name()));
+        text_cat(t, btdev_ready() ? "  CONNECTED" : "  CONNECTING");
+        t[26] = 0;
+        link_line(y, 0, "BT", t, btdev_ready() ? C_HI : C_GRAY);
+        y += 14;
+    } else if (plat_ble_linked()) {      /* the other side connected to us (its name is not known here) */
+        link_line(y, 0, "BT", "CONNECTED", C_HI);
+        y += 14;
+    } else if (!n) {
+        link_line(y, 0, "BT", "LOOKING...", C_GRAY);
+        y += 14;
+    } else
+        for (i = first; i < first + 2 && i < n; i++, y += 14)
+            if (btdev_found(i, name, 0))
+                link_line(y, i, i == first ? "BT" : 0, upper(name), C_GRAY);
+    if (u == USBH_OFF)
+        link_line(y, rows, "USB", "DEVICE", C_GRAY);
+    else if (u == USBH_CONNECTED) {
+        const char *dev = upper(plat_usb_host_name());
+        t[0] = 0;
+        text_cat(t, "HOST TO ");
+        text_cat(t, dev[0] ? dev : "A DEVICE");
+        t[24] = 0;
+        link_line(y, rows, "USB", t, C_HI);
+    } else
+        link_line(y, rows, "USB", "HOST - LOOKING", C_GRAY);
+    y += 14;
+    t[0] = 0;
+    text_cat(t, "CHANNEL ");
+    ch_text(t + 8);
+    link_line(y, rows + 1, "MIDI", t, midi_ch ? C_HI : C_GRAY);
+    if (ui.link_row == link_ch_row())
+        cv_text(6, 78, &FONT_XS, "K1=CHANNEL", C_AMB);
+    else if (link_action()[0]) {         /* what SAVE does on the row: "SAVE=CONNECT" */
+        t[0] = 0;
+        text_cat(t, "SAVE=");
+        text_cat(t, link_action());
+        cv_text(6, 78, &FONT_XS, t, C_AMB);
+    }
+    cv_text(234 - text_w(&FONT_XS, "EDIT=BACK"), 78, &FONT_XS, "EDIT=BACK", C_DIM);
+    cv_blit(0, 26);
+}
+static void link_poll(void)              /* every frame: the scan while the page is up, what happened */
+{
+    int ev;
+    btdev_page(ui.link);
+    while ((ev = btdev_event()) != BTDEV_NONE)
+        app_say("BLUETOOTH", btdev_word(ev));
+    switch (plat_usb_host_msg()) {
+    case USBH_MSG_ON: app_say("USB", "HOST"); break;
+    case USBH_MSG_OFF: app_say("USB", "DEVICE"); break;
+    case USBH_MSG_MIDI:
+        app_say("USB HOST TO", plat_usb_host_name()[0] ? upper(plat_usb_host_name()) : "A DEVICE");
+        break;
+    case USBH_MSG_NOMIDI: app_say("USB", "NOT A MIDI DEVICE"); break;
+    case USBH_MSG_LOW: app_say("USB", "NEEDS POWER"); break;
+    case USBH_MSG_LOST: app_say("USB", "DEVICE LOST"); break;
+    default: break;
+    }
+    if (ui.link_row > link_ch_row())
+        ui.link_row = (uint8_t)link_ch_row();
+}
+
 static void input(void)
 {
     uint32_t btn = plat_buttons(), down = btn & ~ui.btn, keys = plat_keys(), k;
     static uint32_t keys_was;
     int sel = (btn >> B_SEL) & 1u;
     int32_t e;
-    if ((e = plat_enc(EN_SELECT)) != 0) {
+    if ((e = plat_enc(EN_SELECT)) != 0 && ui.link) {   /* the connections page: its cursor */
+        int r = (int)ui.link_row + (e > 0 ? 1 : -1), last = link_ch_row();
+        ui.link_row = (uint8_t)(r < 0 ? 0 : r > last ? last : r);
+        if (ui.link_row < link_usb_row() && !btdev_busy() && btdev_count())
+            btdev_choose(ui.link_row);
+    } else if (e != 0) {
         ui.page = (uint8_t)((ui.page + (e > 0 ? 1 : PG_N - 1)) % PG_N);
         ui.full = 1;
         app_say(PAGE_NAME[ui.page], "");
+    }
+    if (down >> B_EDIT & 1u) {           /* EDIT: the connections page, and back */
+        ui.link = (uint8_t)!ui.link;
+        ui.full = 1;
+        app_say(ui.link ? "CONNECTIONS" : PAGE_NAME[ui.page], "");
     }
     if ((e = plat_enc(EN_PRESET)) != 0)  /* PRESETS, on any page: the scale */
         turn_param(P_SCALE, e > 0 ? 1 : -1);
@@ -679,7 +904,10 @@ static void input(void)
     for (k = 0; k < 4u; k++) {
         if ((e = plat_enc((int)(EN_K1 + k))) == 0)
             continue;
-        if (ui.page == PG_MOD)
+        if (ui.link) {                   /* the connections page: K1 the channel on its row */
+            if (k == 0u && ui.link_row == link_ch_row())
+                link_ch_turn(e);
+        } else if (ui.page == PG_MOD)
             turn_slot(k, e);
         else if (PAGE_P[ui.page][k + (sel ? 4u : 0u)] != NONE)
             turn_param(PAGE_P[ui.page][k + (sel ? 4u : 0u)], e);
@@ -712,6 +940,7 @@ static void input(void)
         synth_on = (uint8_t)!synth_on;
         if (synth_on)
             resume_req = 1;             /* (after an outside Stop: ours again) */
+        play_req = synth_on ? RQ_START : RQ_STOP;   /* (on ours: Start or Stop out) */
         app_say("DRONE", synth_on ? "ON" : "OFF");
     }
     if (down >> B_ARP & 1u) {
@@ -738,8 +967,12 @@ static void input(void)
     }
     if (ui.save_down && !(btn >> B_SAVE & 1u)) {
         ui.save_down = 0;
-        if (!ui.save_used)
-            save_patch();
+        if (!ui.save_used) {
+            if (ui.link)
+                link_enter();            /* (the connections page: its row's action) */
+            else
+                save_patch();
+        }
     }
     ui.btn = btn;
     {
@@ -759,7 +992,7 @@ static void input(void)
 void app_input_only(void) { input(); }
 
 /* -------------------------------------------------------------------- draw --- */
-static const uint16_t SRC_RGB[S_N] = {RGB(90, 200, 255), RGB(120, 255, 160), RGB(255, 120, 200), RGB(255, 200, 80),
+static const uint16_t SRC_RGB[SRC_N] = {RGB(90, 200, 255), RGB(120, 255, 160), RGB(255, 120, 200), RGB(255, 200, 80),
                                       RGB(255, 90, 80), RGB(170, 150, 255), RGB(200, 200, 200), RGB(255, 150, 60)};
 
 static void draw_header(uint32_t now)
@@ -772,7 +1005,7 @@ static void draw_header(uint32_t now)
     } else {
         static uint32_t fired_seen, lit_until;
         int32_t x;
-        cv_text(6, 4, &FONT_B, PAGE_NAME[ui.page], C_WHITE);
+        cv_text(6, 4, &FONT_B, ui.link ? "CONNECTIONS" : PAGE_NAME[ui.page], C_WHITE);
         if (synth_fired != fired_seen) { /* a step played: the dot lights a moment */
             fired_seen = synth_fired;
             lit_until = now + 90u;
@@ -880,18 +1113,18 @@ static void draw_page(void)
 /* the air: every source's bar as the matrix takes it; on the AIR page the readings themselves too */
 static void draw_air(void)
 {
-    static const char *const UNIT[S_AIR] = {"/S", "DBM", "/S", "%", "/S"};
+    static const char *const UNIT[SRC_AIR] = {"/S", "DBM", "/S", "%", "/S"};
     uint32_t i;
     cv_begin(240, 118, C_BLACK);
     cv_rect(0, 0, 240, 1, C_LINE);
-    for (i = 0; i < S_N; i++) {
+    for (i = 0; i < SRC_N; i++) {
         int32_t y = 5 + (int32_t)i * 12, w = (int32_t)(synth_src[i] * 120.0f);
         cv_text(4, y - 2, &FONT_T, SRC_NAME[i + 1], SRC_RGB[i]);
         cv_rect(60, y + 2, 120, 4, C_LINE);
         cv_rect(60, y + 2, clamp(w, 0, 120), 4, SRC_RGB[i]);
-        if (i < S_AIR && (ui.page == PG_AIR || i == S_SIGNAL)) {
+        if (i < SRC_AIR && (ui.page == PG_AIR || i == SRC_SIGNAL)) {
             char t[16];
-            int_text(i == S_BUSY ? air_raw[i] / 10000 : air_raw[i], t);   /* (busy: us a second as %) */
+            int_text(i == SRC_BUSY ? air_raw[i] / 10000 : air_raw[i], t);   /* (busy: us a second as %) */
             text_cat(t, UNIT[i]);
             cv_text(236 - text_w(&FONT_T, t), y - 2, &FONT_T, t, C_GRAY);
         }
@@ -957,11 +1190,11 @@ static void home_row(void)               /* a new row at the front, the others o
     home_tick++;
     for (c = 0; c < HW; c++) {
         float x = (float)c / (float)(HW - 1u), h = 0.0f;
-        for (k = 0; k < S_N; k++) {      /* the sources' hills */
-            float d = x - ((float)k + 0.5f) / (float)S_N;
+        for (k = 0; k < SRC_N; k++) {      /* the sources' hills */
+            float d = x - ((float)k + 0.5f) / (float)SRC_N;
             h += synth_src[k] * fm_expf(-d * d / (2.0f * sig * sig));
         }
-        h = h * 0.55f * relief + 0.12f * env;
+        h = h * 0.8f * relief + 0.15f * env;
         h += tex_a * fm_sinf(tex_f * x * 6.2831853f + (float)home_tick * 0.21f);   /* the oscillator's ripple */
         for (k = 0; k < HRIP; k++) {     /* the notes' waves */
             float d, ring;
@@ -988,7 +1221,8 @@ static void home_row(void)               /* a new row at the front, the others o
 static uint16_t home_rgb(float h, float near)   /* a point's colour: by height, dimmer far away */
 {
     static const uint8_t ST[4][3] = {{70, 40, 140}, {40, 120, 230}, {110, 230, 255}, {255, 215, 150}};
-    float t = fm_clampf(h, 0.0f, 1.0f) * 3.0f, f, l = 0.3f + 0.7f * near;
+    float t = fm_clampf(h * 1.5f, 0.0f, 1.0f) * 3.0f, f, l = 0.55f + 0.45f * near;   /* (the colours reach their
+                                                         * warm top at two thirds of a hill's height; far rows still seen) */
     uint32_t i = (uint32_t)t;
     uint8_t c[3];
     if (i >= 3u)
@@ -1005,13 +1239,13 @@ static void home_points(int32_t y0, int32_t hgt)
     uint32_t r, c;
     for (r = HD - home_rows; r < HD; r++) {   /* back to front: the near points over the far */
         float near = (float)r / (float)(HD - 1u);
-        int32_t sz = 1 + (int32_t)(near * 2.2f);
+        int32_t sz = 2 + (int32_t)(near * 2.2f);   /* 2 px far, 4 near */
         for (c = 0; c < HW; c++) {
             float h = home_h[r][c];
             /* isometric: across the row to the lower right, back in time to the upper right; centred (c - r runs
              * -23 .. 28, its middle 2.5), 4.5 pixels across and 2.25 down a step */
             int32_t x = 120 + (((int32_t)c - (int32_t)r) * 9 - 22) / 2;
-            int32_t y = 80 + (((int32_t)c + (int32_t)r) * 9) / 4 - (int32_t)(h * 70.0f) - y0;
+            int32_t y = 84 + (((int32_t)c + (int32_t)r) * 9) / 4 - (int32_t)(h * 80.0f) - y0;
             if (y < -3 || y >= hgt + 3)
                 continue;
             cv_rect(x - sz / 2, y - sz / 2, sz, sz, home_rgb(h, near));
@@ -1064,9 +1298,10 @@ static void draw_home(uint32_t now)
     text_cat(t, " ");
     param_text(P_SCALE, n);
     text_cat(t, n);
-    cv_text(8, 98, &FONT_XS, t, C_WHITE);
     if (!synth_on)
-        cv_text(232 - text_w(&FONT_XS, "OFF"), 98, &FONT_XS, "OFF", C_DIM);
+        text_cat(t, "  OFF");
+    cv_text(8, 98, &FONT_XS, t, C_WHITE);
+    cv_text(232 - text_w(&FONT_XS, "ARP=RANDOMIZE"), 98, &FONT_XS, "ARP=RANDOMIZE", C_DIM);   /* (how to throw) */
     cv_blit(0, 120);
 }
 
@@ -1081,16 +1316,26 @@ void app_frame(void)
 {
     uint32_t now = plat_ms();
     input();
+    link_poll();
     air_poll((uint32_t)patch.p[P_CHANNEL]);
     air_window(now, patch.p[P_RANGE]);
     if (now - ui.drawn >= 50u || ui.full) {   /* 20 a second */
         ui.drawn = now;
         ui.full = 0;
-        if (ui.page == PG_HOME) {
+        static int was_home = -1;
+        int home = ui.page == PG_HOME && !ui.link;
+        if (home != was_home) {          /* (the landing page and the others share no layout: the screen cleared) */
+            was_home = home;
+            lcd_fill(0, 0, 240, 240, C_BLACK);
+        }
+        if (home) {
             draw_home(now);
         } else {
             draw_header(now);
-            draw_page();
+            if (ui.link)
+                link_draw();
+            else
+                draw_page();
             draw_air();
         }
     }
@@ -1120,6 +1365,12 @@ int app_expect(const char *what, int *got)
         *got = (int)pulses;
     else if (!strcmp(what, "ext"))
         *got = clock_ext;
+    else if (!strcmp(what, "link"))
+        *got = ui.link;
+    else if (!strcmp(what, "midi_ch"))
+        *got = midi_ch;
+    else if (!strcmp(what, "clocks_out"))
+        *got = (int)clocks_out;
     else if (!strcmp(what, "div"))
         *got = div_now;
     else if (!strcmp(what, "gaps"))

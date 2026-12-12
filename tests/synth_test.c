@@ -58,7 +58,7 @@ int main(void)
         uint32_t fired0 = synth_fired;
         int32_t blk[512];
         for (int k = 0; k < 400; k++) {
-            synth_air[S_TRAFFIC] = (float)rand() / (float)RAND_MAX;
+            synth_air[SRC_TRAFFIC] = (float)rand() / (float)RAND_MAX;
             synth_render(blk, 64, 0.5f);         /* (the control steps take the new value) */
             synth_step();
             synth_render(blk, 64, 0.5f);
@@ -99,11 +99,11 @@ int main(void)
             if (n > 256u) n = 256u;
             if (done + n > frames) n = frames - done;
             phase += 0.002f;
-            synth_air[S_TRAFFIC] = 0.5f + 0.5f * sinf(phase * 3.0f);
-            synth_air[S_SIGNAL] = 0.5f;
-            synth_air[S_NOISE] = 0.5f + 0.4f * sinf(phase * 7.0f);
-            synth_air[S_BUSY] = 0.5f + 0.5f * sinf(phase * 1.3f);
-            synth_air[S_ERRORS] = (float)rand() / (float)RAND_MAX;
+            synth_air[SRC_TRAFFIC] = 0.5f + 0.5f * sinf(phase * 3.0f);
+            synth_air[SRC_SIGNAL] = 0.5f;
+            synth_air[SRC_NOISE] = 0.5f + 0.4f * sinf(phase * 7.0f);
+            synth_air[SRC_BUSY] = 0.5f + 0.5f * sinf(phase * 1.3f);
+            synth_air[SRC_ERRORS] = (float)rand() / (float)RAND_MAX;
             synth_render(out + 2u * done, n, 1.0f);
             done += n;
             if (done % step_every == 0u)
@@ -210,10 +210,10 @@ int main(void)
         for (int k = 0; k < 600; k++) {
             synth_pulse();
             synth_render(blk, 16, 1.0f);         /* (read just after the pulse: a 5 ms spike falls fast) */
-            if (synth_src[S_CRACKLE] > last + 0.2f)
+            if (synth_src[SRC_CRACKLE] > last + 0.2f)
                 rises++;
             synth_render(blk, 496, 1.0f);
-            last = synth_src[S_CRACKLE];
+            last = synth_src[SRC_CRACKLE];
         }
         printf("crackle on 1/16: %d spikes in 600 pulses (expected 100)\n", rises);
         if (rises < 95 || rises > 101)
@@ -256,7 +256,7 @@ int main(void)
     synth_defaults(&pt);
     for (int k = 0; k < (int)NSLOT; k++)
         pt.slot[k][SL_SRC] = 0;
-    pt.slot[0][SL_SRC] = 1 + S_TRAFFIC; pt.slot[0][SL_DST] = D_PITCH; pt.slot[0][SL_AMT] = 100; pt.slot[0][SL_SMOOTH] = 0;
+    pt.slot[0][SL_SRC] = 1 + SRC_TRAFFIC; pt.slot[0][SL_DST] = D_PITCH; pt.slot[0][SL_AMT] = 100; pt.slot[0][SL_SMOOTH] = 0;
     pt.p[P_SCALE] = 14; pt.p[P_SPAN] = 1; pt.p[P_DENSITY] = 100; pt.p[P_GAP] = 0;
     synth_root = 45.0f;
     synth_init();
@@ -264,7 +264,7 @@ int main(void)
         int32_t blk[2 * 64];
         int bad = 0;
         for (int k = 0; k < 300; k++) {
-            synth_air[S_TRAFFIC] = (float)rand() / (float)RAND_MAX;
+            synth_air[SRC_TRAFFIC] = (float)rand() / (float)RAND_MAX;
             synth_render(blk, 64, 0.5f);
             synth_step();
             synth_render(blk, 64, 0.5f);
@@ -279,7 +279,7 @@ int main(void)
         static const int DN[] = {57, 55, 52, 48, 45, 57, 55, 52, 48, 45};
         static const int UD[] = {45, 48, 52, 55, 57, 55, 52, 48, 45, 48};
         const int *want[3] = {UP, DN, UD};
-        synth_air[S_TRAFFIC] = 0.0f;
+        synth_air[SRC_TRAFFIC] = 0.0f;
         for (int o = 1; o <= 3; o++) {
             int ok = 1;
             pt.p[P_ORDER] = o;

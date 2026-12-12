@@ -51,7 +51,8 @@ from you. The front row is now; about ten times a second a new one comes in and 
   as it moves back, a wake through the field.
 - **Colour:** by height, from deep violet through blue and cyan to warm white; far points are dimmer and smaller.
 
-Above the field: ETHER, the note playing, the tempo and a dot for every step that plays. Below it: the key. ARP
+Above the field: ETHER, the note playing, the tempo and a dot for every step that plays. Below it: the key, and
+ARP=RANDOMIZE as a reminder. ARP
 throws everything (as on MOD MATRIX), PRESETS changes the scale, the keys and presets work as everywhere, and SELECT
 goes on to MOD MATRIX and the other pages.
 
@@ -121,6 +122,11 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
   shows EXT and the tempo found. A Start puts a step on its first pulse, and Continue goes on where it was. After a
   Stop the steps wait (the header shows STOP) until the next Start, or until you press PLAY off and on to go back to
   ETHER's own tempo. Half a second without pulses and no Stop: ETHER's own clock runs on.
+- **Sending the clock:** while ETHER runs on its own tempo, it sends MIDI clock to USB and Bluetooth, each pulse at
+  the moment it is heard, so another FM-1 (GABBERKIX, FMLarynx, Amenity) or a DAW follows ETHER. PLAY on sends
+  Start, and ETHER's bar starts again with it; PLAY off sends Stop.
+- **THRU:** everything that comes in (but SysEx) goes on at once to the other outputs, never back where it came from,
+  so FM-1s can be chained. Incoming clock is held back while ETHER sends its own.
 
 ## The sound
 
@@ -167,6 +173,7 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
 | **SAVE** | Pressed alone: keep the patch (it loads at power-on); lit when changed since. **SAVE** held + a key: keep it as that key's preset |
 | **SEL** held + a key | Load that key's preset; **SEL** + ARP takes it back |
 | **REC** | A marker in the computer's log |
+| **EDIT** | The connections page, and back (below) |
 | **MIDI in** | A note sets the root; clock, Start, Continue and Stop are followed |
 | **MASTER** | Volume |
 
@@ -179,6 +186,16 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
 | **DELAY** | TIME, FDBK, THROW, SEND | LEVEL |
 | **REVERB** | SIZE, DAMP, THROW, SEND | LEVEL |
 | **AIR** | CHANNEL, LFO RATE, RANGE | CRACKLE, CRK DECAY, CRK SYNC |
+
+**The connections page (EDIT),** as on GABBERKIX, FMLarynx and Amenity:
+
+- **BT:** the Bluetooth MIDI devices found nearby, such as another FM-1. SELECT moves the cursor; SAVE connects to the
+  one under it, or lets the one connected go.
+- **USB:** the port's role. SAVE switches between DEVICE (to a computer) and HOST (to a MIDI device, such as another
+  FM-1 on a USB cable).
+- **MIDI:** the channel the notes are heard on: K1 sets ALL (any channel) or 1 to 16. Clock, Start and Stop have no
+  channel and are always followed. The channel is kept with SAVE.
+- **Leaving it:** EDIT again goes back to the page you came from.
 
 **Presets:** 27, one on each key, white and black. Hold SAVE and press a key to keep the patch there. Hold SEL and
 press a key to load it. A preset is the sound, the matrix and the scale (or chord). Loading keeps the root (the key

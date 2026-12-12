@@ -57,7 +57,7 @@ static const char *const DTIME_NAME[] = {"1/32", "1/16T", "1/16", "1/8T", "1/16.
                                          "1/2T", "1/4.", "1/2"};
 static const float DTIME_BEATS[] = {0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.375f, 0.5f, 2.0f / 3.0f, 0.75f, 1.0f,
                                     4.0f / 3.0f, 1.5f, 2.0f};
-const char *const SRC_NAME[S_N + 1] = {"OFF", "TRAFFIC", "SIGNAL", "NOISE", "BUSY", "ERRORS", "LFO", "RANDOM",
+const char *const SRC_NAME[SRC_N + 1] = {"OFF", "TRAFFIC", "SIGNAL", "NOISE", "BUSY", "ERRORS", "LFO", "RANDOM",
                                        "CRACKLE"};
 static const char *const CRKSYNC_NAME[] = {"FREE", "1/16", "1/32"};
 const char *const DST_NAME[D_N] = {"PITCH", "DENSITY", "GAP", "BURST", "CRACKLE", "CRUSH", "CUTOFF", "RESO", "WAVE",
@@ -115,14 +115,14 @@ void synth_defaults(patch_t *pt)
      * bad frames the crackle's density, whose spikes blip the filter; random bursts, false CCA opens the filter and
      * throws notes into the reverb */
     static const int16_t SL[NSLOT][SL_N] = {
-        {1 + S_TRAFFIC, D_PITCH, 60, 10},
-        {1 + S_BUSY, D_DENSITY, 50, 50},
-        {1 + S_ERRORS, D_CRACKLE, 60, 10},
-        {1 + S_RANDOM, D_BURST, 40, 0},
-        {1 + S_NOISE, D_CUTOFF, 30, 40},
-        {1 + S_SIGNAL, D_RSIZE, 30, 80},
-        {1 + S_CRACKLE, D_CUTOFF, 35, 0},    /* the crackle's spikes: blips of the filter */
-        {1 + S_NOISE, D_RTHROW, 40, 20},    /* false CCA throws notes into the reverb */
+        {1 + SRC_TRAFFIC, D_PITCH, 60, 10},
+        {1 + SRC_BUSY, D_DENSITY, 50, 50},
+        {1 + SRC_ERRORS, D_CRACKLE, 60, 10},
+        {1 + SRC_RANDOM, D_BURST, 40, 0},
+        {1 + SRC_NOISE, D_CUTOFF, 30, 40},
+        {1 + SRC_SIGNAL, D_RSIZE, 30, 80},
+        {1 + SRC_CRACKLE, D_CUTOFF, 35, 0},    /* the crackle's spikes: blips of the filter */
+        {1 + SRC_NOISE, D_RTHROW, 40, 20},    /* false CCA throws notes into the reverb */
     };
     uint32_t i, k;
     for (i = 0; i < P_N; i++)
@@ -134,14 +134,14 @@ void synth_defaults(patch_t *pt)
 
 /* ------------------------------------------------------------- the state --- */
 const patch_t *volatile synth_patch;
-volatile float synth_air[S_AIR];
+volatile float synth_air[SRC_AIR];
 volatile float synth_root = 45.0f;
 volatile float synth_bpm = 110.0f;
 volatile uint8_t synth_on = 1;
 static volatile uint32_t trig_req, trig_seen;
 void synth_trigger(void) { trig_req++; }
 
-volatile float synth_src[S_N];
+volatile float synth_src[SRC_N];
 volatile float synth_mod[D_N];
 volatile float synth_slot_out[NSLOT];
 volatile float synth_env;
@@ -344,17 +344,17 @@ AI float quantize(const patch_t *pt, float x)
 AI void control(const patch_t *pt, float dt_ctl, float *mod)
 {
     uint32_t i;
-    float lfo_hz = 0.01f * fm_powf(1000.0f, (float)pt->p[P_LFORATE] / 100.0f), src[S_N];
+    float lfo_hz = 0.01f * fm_powf(1000.0f, (float)pt->p[P_LFORATE] / 100.0f), src[SRC_N];
     v.lfo_ph += lfo_hz * dt_ctl;         /* the synth's own sources: a sine LFO, random steps at its rate, glided */
     if (v.lfo_ph >= 1.0f) {
         v.lfo_ph -= 1.0f;
         v.rnd_target = rnd01();
     }
     v.rnd_val = glide1(v.rnd_val, v.rnd_target, fm_minf(1.0f, dt_ctl * lfo_hz * 4.0f));
-    for (i = 0; i < S_AIR; i++)
+    for (i = 0; i < SRC_AIR; i++)
         src[i] = fm_clampf(synth_air[i], 0.0f, 1.0f);
-    src[S_LFO] = 0.5f + 0.5f * fm_sin_turns(v.lfo_ph);
-    src[S_RANDOM] = v.rnd_val;
+    src[SRC_LFO] = 0.5f + 0.5f * fm_sin_turns(v.lfo_ph);
+    src[SRC_RANDOM] = v.rnd_val;
     {                                    /* crackle: spikes of a random height, each falling away over CRK DECAY */
         float dens = v.crackle, dec = 0.005f * fm_powf(40.0f, (float)pt->p[P_CRKDECAY] / 100.0f), hit = 0.0f;
         if (pt->p[P_CRKSYNC] == 0) {     /* free: up to ~30 a second, anywhere */
@@ -373,16 +373,16 @@ AI void control(const patch_t *pt, float dt_ctl, float *mod)
         }
         if (pt->p[P_CRKSYNC] == 0)
             v.crk_req = 0;
-        src[S_CRACKLE] = v.crk;
+        src[SRC_CRACKLE] = v.crk;
     }
-    for (i = 0; i < S_N; i++)
+    for (i = 0; i < SRC_N; i++)
         synth_src[i] = src[i];
     for (i = 0; i < D_N; i++)
         mod[i] = 0.0f;
     for (i = 0; i < NSLOT; i++) {
         const int16_t *s = pt->slot[i];
         float tau, a;
-        if (s[SL_SRC] <= 0 || s[SL_SRC] > (int16_t)S_N || s[SL_DST] < 0 || s[SL_DST] >= (int16_t)D_N) {
+        if (s[SL_SRC] <= 0 || s[SL_SRC] > (int16_t)SRC_N || s[SL_DST] < 0 || s[SL_DST] >= (int16_t)D_N) {
             synth_slot_out[i] = 0.0f;
             continue;
         }

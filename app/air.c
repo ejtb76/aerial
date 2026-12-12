@@ -197,11 +197,11 @@ typedef struct {
     float lo, hi, x;
     uint8_t has;
 } rng_t;
-static rng_t air_rng[S_AIR];
-static const float RNG_MIN[S_AIR] = {20.0f, 4.0f, 60.0f, 40000.0f, 20.0f};   /* the narrowest span each is stretched
+static rng_t air_rng[SRC_AIR];
+static const float RNG_MIN[SRC_AIR] = {20.0f, 4.0f, 60.0f, 40000.0f, 20.0f};   /* the narrowest span each is stretched
                                                                          * over (a steady source: no noise blown up) */
-static float air_norm[S_AIR];            /* 0..1, what the synth gets */
-static int32_t air_raw[S_AIR];           /* the readings themselves, for the AIR page */
+static float air_norm[SRC_AIR];            /* 0..1, what the synth gets */
+static int32_t air_raw[SRC_AIR];           /* the readings themselves, for the AIR page */
 
 static void range_add(uint32_t s, float x, float dt, float mem_s)
 {
@@ -227,7 +227,7 @@ static void air_window(uint32_t now, int32_t range_param)
     acc_t w[R_N];
     uint32_t i, f, dt = now - win_t0, c[6], best = 0;
     int32_t top = -1;
-    float mem_s, src[S_AIR];
+    float mem_s, src[SRC_AIR];
     if (dt == 0u)
         return;
     if (air_ok) {
@@ -279,15 +279,15 @@ static void air_window(uint32_t now, int32_t range_param)
     }
     if (!air_ok)
         return;
-    src[S_TRAFFIC] = (float)rd_val[R_FRAMES];
-    src[S_SIGNAL] = (float)rd_val[R_BUSIEST];
-    src[S_NOISE] = (float)rd_val[R_CCA];
-    src[S_BUSY] = (float)rd_val[R_BUSY];
-    src[S_ERRORS] = (float)(rd_val[R_CRC] + rd_val[R_PHY]);
+    src[SRC_TRAFFIC] = (float)rd_val[R_FRAMES];
+    src[SRC_SIGNAL] = (float)rd_val[R_BUSIEST];
+    src[SRC_NOISE] = (float)rd_val[R_CCA];
+    src[SRC_BUSY] = (float)rd_val[R_BUSY];
+    src[SRC_ERRORS] = (float)(rd_val[R_CRC] + rd_val[R_PHY]);
     mem_s = fm_powf(120.0f, (float)range_param / 100.0f);   /* 1 .. 120 s */
-    for (i = 0; i < S_AIR; i++) {
+    for (i = 0; i < SRC_AIR; i++) {
         air_raw[i] = (int32_t)src[i];
-        if (i == S_SIGNAL && !rd_has[R_BUSIEST])
+        if (i == SRC_SIGNAL && !rd_has[R_BUSIEST])
             continue;                    /* (no router heard yet) */
         range_add(i, src[i], (float)dt / 1000.0f, mem_s);
         synth_air[i] = air_norm[i];

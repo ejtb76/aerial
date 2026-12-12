@@ -1,0 +1,35 @@
+# ETHER: MIDI out and the connections page. Ours sends its clock (110 BPM: 88 pulses in 2 s); EDIT opens the page and
+# goes back; K1 on the MIDI row sets the channel, and a note on another channel is not heard; what comes in from USB
+# goes on to Bluetooth (THRU); PLAY off and on sends Stop and Start
+wait 2000
+expect clocks_out >80
+tap EDIT
+wait 300
+expect link 1
+shot conn.png
+turn SELECT 2
+turn K1 1
+wait 200
+expect midi_ch 1
+midi 90 3C 64
+wait 50
+expect root 60
+midi 91 40 64
+wait 50
+expect root 60
+ble connect
+wait 1500
+out
+midi B0 07 64
+wait 20
+expect_out BLE B0 07 64
+expect_no_out USB B0 07 64
+tap PLAY
+wait 100
+tap PLAY
+wait 100
+expect_out USB FC 00 00
+expect_out USB FA 00 00
+tap EDIT
+wait 200
+expect link 0

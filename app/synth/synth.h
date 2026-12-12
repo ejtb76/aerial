@@ -22,8 +22,8 @@ enum {
 };
 /* the sources: five readings of the air (the app's, conditioned to 0..1), and three of the synth's own: an LFO, random
  * steps, and crackle (sparse spikes that fall away, free or on the clock's grid) */
-enum { S_TRAFFIC, S_SIGNAL, S_NOISE, S_BUSY, S_ERRORS, S_LFO, S_RANDOM, S_CRACKLE, S_N };
-#define S_AIR 5u                          /* the first five are the air's */
+enum { SRC_TRAFFIC, SRC_SIGNAL, SRC_NOISE, SRC_BUSY, SRC_ERRORS, SRC_LFO, SRC_RANDOM, SRC_CRACKLE, SRC_N };
+#define SRC_AIR 5u                          /* the first five are the air's */
 /* the destinations */
 enum { D_PITCH, D_DENSITY, D_GAP, D_BURST, D_CRACKLE, D_CRUSH, D_CUTOFF, D_RESO, D_WAVE, D_DETUNE, D_NOISE,
        D_DRIVE, D_ATTACK, D_DECAY, D_DTHROW, D_DFB, D_RTHROW, D_RSIZE, D_RDAMP, D_VOLUME, D_DIV, D_N };
@@ -43,7 +43,7 @@ typedef struct {
     const char *const *names;            /* a list's names (lo .. hi), or 0 for a number */
 } pinfo_t;
 extern const pinfo_t P_INFO[P_N];
-extern const char *const SRC_NAME[S_N + 1];   /* OFF, then the sources */
+extern const char *const SRC_NAME[SRC_N + 1];   /* OFF, then the sources */
 extern const char *const DST_NAME[D_N];
 extern const uint8_t DIV_PULSES[];       /* P_DIV's pulses a step (24 a quarter note) */
 
@@ -58,14 +58,14 @@ void synth_pulse(void);                  /* audio interrupt: a pulse of the cloc
 
 /* the app's side (main loop and tick): what the next blocks play */
 extern const patch_t *volatile synth_patch;
-extern volatile float synth_air[S_AIR];  /* the air's readings, 0..1 */
+extern volatile float synth_air[SRC_AIR];  /* the air's readings, 0..1 */
 extern volatile float synth_root;        /* the root, a MIDI note: the scale's tonic and its lowest note */
 extern volatile float synth_bpm;         /* the tempo the steps run at (ours, or a MIDI clock's): the delay's time */
 extern volatile uint8_t synth_on;        /* PLAY: the voice sounds (it fades in and out) */
 void synth_trigger(void);                /* a key or a note: the envelope from its start */
 
 /* what the screen shows (written by the render) */
-extern volatile float synth_src[S_N];    /* every source as the matrix takes it, 0..1 */
+extern volatile float synth_src[SRC_N];    /* every source as the matrix takes it, 0..1 */
 extern volatile float synth_mod[D_N];    /* each destination's modulation, the slots summed (-1..1 a full one) */
 extern volatile float synth_slot_out[NSLOT];   /* each slot's share, amount and smoothing applied */
 extern volatile float synth_env;         /* the envelope, 0..1 */
