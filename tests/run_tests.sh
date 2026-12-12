@@ -20,7 +20,7 @@ for t in app/tests/*.txt; do
     name="$(basename "$t" .txt)"
     case "$name" in migrate_*) continue ;; esac
     mkdir -p "$OUT/$name"
-    if app/build/host/ETHER_host "$t" "$OUT/$name" >"$OUT/$name.log" 2>&1 && ! grep -q '^ *FAIL' "$OUT/$name.log"; then
+    if app/build/host/ether_host "$t" "$OUT/$name" >"$OUT/$name.log" 2>&1 && ! grep -q '^ *FAIL' "$OUT/$name.log"; then
         echo "ok    $name"
     else
         echo "FAIL  $name"

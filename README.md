@@ -301,7 +301,7 @@ In WSL or on Linux, with the JieLi toolchain in `~/.jieli/toolchain` (see fm1-ba
 ```
 git submodule update --init --recursive
 sh build.sh                     # app/build/ether.fwsc
-sh build.sh --host              # the host simulator: app/build/host/ETHER_host app/tests/clock.txt OUTDIR
+sh build.sh --host              # the host simulator: app/build/host/ether_host app/tests/clock.txt OUTDIR
 gcc -O2 -DPLAT_HOST -Ibase/include -Iapp/synth tests/synth_test.c app/synth/synth.c -lm -o build/synth_test
 ./build/synth_test              # the notes in the scale, DENSITY's share, the level, the delay on the beat, GAP, throws
 ```

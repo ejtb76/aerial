@@ -1,0 +1,11 @@
+{
+  "what": "A synth the Wi-Fi air plays: what the radio hears on one channel drives a mod matrix that picks notes in a scale or chord on a MIDI-synced clock and shapes nine oscillator types, filter, noise bursts, gaps, delay and reverb. Dice and 27 presets.",
+  "author": "Presethead",
+  "kinds": [
+    "synth"
+  ],
+  "play": "https://ejtb76.github.io/ether/emu/",
+  "image": "app/site/img/screen.png",
+  "color": "#78C8FF",
+  "sounds": "none – all synthesised"
+}
