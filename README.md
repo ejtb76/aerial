@@ -1,10 +1,10 @@
 # AERIAL
 
-A synth for the M-VAVE FM-1 that the air plays, by Presethead. The FM-1's Wi-Fi receiver listens to one channel and
-counts what it hears. Through a mod matrix of eight slots, those readings choose the notes: in a scale, and only on
-the steps of a clock (AERIAL's own, or a MIDI clock it follows). They also move the filter, the noise bursts, the
-crackle, the crusher and the effects. The keys choose the root and so the key, so AERIAL fits with what else is
-playing.
+A synth for the M-VAVE FM-1 that the Wi-Fi in the air plays, by Presethead. The FM-1's Wi-Fi receiver listens to one
+channel and counts what it hears. Through a mod matrix of eight slots, those readings choose the notes: in a scale,
+and only on the steps of a clock (AERIAL's own, or a MIDI clock it follows). They also move the filter, the noise
+bursts, the crackle, the crusher and the effects. The keys choose the root and so the key, so AERIAL fits with what
+else is playing.
 
 - **Install:** [ejtb76.github.io/aerial](https://ejtb76.github.io/aerial/) (Chrome or Edge, FM-1 on USB); or with
   Python, see [Installing](#installing)
