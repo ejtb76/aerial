@@ -52,6 +52,9 @@ static uint8_t home_view;                /* (kept with SAVE, beside the channel)
 enum { PAL_N = 6 };                      /* the landing page's palettes */
 static const char *const PAL_NAME[PAL_N] = {"ETHER", "EMBER", "AURORA", "DUSK", "ICE", "MOSS"};
 static uint8_t home_pal;                 /* (kept with SAVE too) */
+static uint8_t boot_wait = 1;            /* the start: silent until the air is heard (boot_poll) */
+static uint8_t boot_dice;                /* no patch kept: the start throws one (boot_poll) */
+static uint32_t boot_heard;              /* when the air was first heard (0: not yet) */
 /* the settings beside the patch: the MIDI channel the notes are heard on */
 #define SETTINGS_MAGIC 0x45545331u       /* "ETS1" */
 typedef struct {
@@ -129,6 +132,9 @@ static union {                           /* (a load's buffer: this version's lay
 void app_init(void)
 {
     int n;
+    boot_wait = 1;                       /* (set here, not only by the loader: the simulator's reboot keeps statics) */
+    boot_dice = 0;
+    boot_heard = 0;
     synth_defaults(&patch);
     n = plat_store_load(OBJ_PATCH, &ld, sizeof ld);
     if (n == (int)sizeof ld.k && ld.k.magic == KEEP_MAGIC && ld.k.version == KEEP_VERSION) {
@@ -139,6 +145,11 @@ void app_init(void)
         patch_from_v5(&patch, &ld.k5.pt);
         octave = (int8_t)clamp(ld.k5.octave, -2, 2);
         root_key = (uint8_t)(ld.k5.root_key < NKEYS ? ld.k5.root_key : 4u);
+    } else {
+        boot_dice = 1;                   /* no patch kept: a throw at the start, once the air is heard */
+#ifdef PLAT_HOST
+        boot_dice = getenv("ETHER_BOOT_DICE") != 0;   /* (the simulator's scripts start from the default patch) */
+#endif
     }
     patch_check(&patch);
     for (uint32_t h = 0; h < 2u; h++) {  /* the presets (version 5's turned into this one's; another format's, none: empty) */
@@ -166,6 +177,7 @@ void app_init(void)
         }
     }
     synth_init();
+    synth_on = 0;                        /* (silent until the air is heard: app_frame's boot_wait) */
     synth_root = root_of(root_key);
     synth_patch = &patch;
 }
@@ -198,7 +210,7 @@ static uint32_t ext_k;                          /* outside: the next pulse to ta
 static uint8_t seen_start, was_state;
 static volatile uint32_t pulses;                /* pulses taken (the host's checks) */
 #define MIDI_TO (TO_USB | TO_BLE)               /* out: USB (or the device it hosts) and Bluetooth */
-enum { RQ_NONE, RQ_START, RQ_STOP };
+enum { RQ_NONE, RQ_START, RQ_STOP, RQ_BAR };   /* (RQ_BAR: our bar from its start, nothing sent: the boot's) */
 static volatile uint8_t play_req;               /* main loop asks the audio interrupt: PLAY's Start or Stop */
 static volatile uint8_t clock_sending;          /* ours runs, and goes out */
 /* what the audio interrupt sends goes with the time it is heard: the tick sends each then */
@@ -291,6 +303,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 clock_out(0xFAu, now);
             } else if (int_run && req == RQ_STOP) {
                 clock_out(0xFCu, now);
+            } else if (int_run && req == RQ_BAR) {
+                pulse_n = 0;
+                int_acc = INT_PULSE;
             }
         }
     }
@@ -1367,11 +1382,48 @@ static void draw_home(uint32_t now)
     text_cat(t, " ");
     param_text(P_SCALE, n);
     text_cat(t, n);
-    if (!synth_on)
+    if (boot_wait)
+        text_cat(t, "  LISTENING...");
+    else if (!synth_on)
         text_cat(t, "  OFF");
     cv_text(8, 98, &FONT_XS, t, C_WHITE);
-    cv_text(232 - text_w(&FONT_XS, "ARP=RANDOMIZE"), 98, &FONT_XS, "ARP=RANDOMIZE", C_DIM);   /* (how to throw) */
+    if (!boot_wait)                      /* (how to throw; not beside LISTENING...) */
+        cv_text(232 - text_w(&FONT_XS, "ARP=RANDOMIZE"), 98, &FONT_XS, "ARP=RANDOMIZE", C_DIM);
     cv_blit(0, 120);
+}
+
+/* the splash: the picture (assets/splash.png, 240 x 240, made app/splash.inc by tools/make_splash.py: a palette of
+ * 64 RGB565 colours and an index a pixel) and the version, drawn in two bands of 120 lines, as GABBERKIX's */
+#include "splash.inc"
+void app_splash(void)
+{
+    uint32_t band, y, x;
+    for (band = 0; band < 2u; band++) {
+        cv_begin(240, 120, C_BLACK);
+        for (y = 0; y < 120u; y++)
+            for (x = 0; x < 240u; x++)
+                cv_pset((int32_t)x, (int32_t)y, SPLASH_PAL[SPLASH_PX[(band * 120u + y) * 240u + x] & 63u]);
+        if (band == 1u) {                /* the version, at the bottom */
+            char v[24] = "";
+            if (APP_VERSION[0] >= '0' && APP_VERSION[0] <= '9')
+                text_cat(v, "V");
+            text_cat(v, APP_VERSION);
+            cv_text((240 - text_w(&FONT_XS, v)) / 2, 104, &FONT_XS, v, C_GRAY);
+        }
+        cv_blit(0, band * 120u);
+    }
+}
+
+#define SPLASH_MS 2500u                  /* the splash, from power-on (ETHER is silent meanwhile: boot_poll) */
+void app_boot(void)
+{
+#ifndef PLAT_HOST
+    while (plat_ms() < SPLASH_MS) {      /* the platform is up: Bluetooth polled, the watchdog fed, meanwhile */
+        fm1_wdt_feed();
+        plat_yield();
+        fm1_delay_ms(10);
+    }
+#endif
 }
 
 void app_ui_init(void)
@@ -1381,12 +1433,44 @@ void app_ui_init(void)
     ui.full = 1;
 }
 
+/* the start: silent until the radio listens (Bluetooth starts it, then the Wi-Fi side: a few seconds, its first one
+ * holding the sound), so what plays first is the air's and not a bare patch cut by the radio's start; then the voice
+ * fades in and our bar starts from its beginning (no Start sent: an FM-1 switched on does not start the others). After
+ * BOOT_MAX_MS without the air (a radio that cannot start) it plays anyway */
+#define BOOT_MAX_MS 8000u
+static void boot_poll(uint32_t now)
+{
+    if (!boot_wait)
+        return;
+    if (synth_on) {                      /* (a Start from outside, or PLAY, came first: that) */
+        boot_wait = 0;
+        return;
+    }
+    if (air_ok && !boot_heard)
+        boot_heard = now ? now : 1u;
+    if ((boot_heard && now - boot_heard >= 400u) || now >= BOOT_MAX_MS) {   /* (the air's ranges settled a moment) */
+        boot_wait = 0;
+        if (boot_dice) {                 /* no patch kept: a throw, everything, seeded by the air just heard (the
+                                          * start's timing alone is much the same every time: so would the throw be) */
+            uint32_t k, h = plat_ticks24() ^ 0x9E3779B9u;
+            for (k = 0; k < R_N; k++)
+                h = (h ^ (uint32_t)rd_val[k]) * 16777619u;
+            dice_s = h | 1u;
+            dice_page(PG_HOME);
+            has_undo = 0;                /* (nothing before it to go back to) */
+        }
+        play_req = RQ_BAR;
+        synth_on = 1;
+    }
+}
+
 void app_frame(void)
 {
     uint32_t now = plat_ms();
     input();
     link_poll();
     air_poll((uint32_t)patch.p[P_CHANNEL]);
+    boot_poll(now);
     air_window(now, patch.p[P_RANGE]);
     if (now - ui.drawn >= 50u || ui.full) {   /* 20 a second */
         ui.drawn = now;
@@ -1412,6 +1496,16 @@ void app_frame(void)
 }
 
 #ifdef PLAT_HOST
+int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
+{
+    (void)a, (void)b, (void)c, (void)d;
+    if (!strcmp(cmd, "splash")) {
+        app_splash();
+        return 1;
+    }
+    return 0;
+}
+
 int app_expect(const char *what, int *got)
 {
     if (!strcmp(what, "page"))
@@ -1434,6 +1528,10 @@ int app_expect(const char *what, int *got)
         *got = (int)pulses;
     else if (!strcmp(what, "ext"))
         *got = clock_ext;
+    else if (!strcmp(what, "boot_dice"))
+        *got = boot_dice;
+    else if (!strcmp(what, "boot"))
+        *got = boot_wait;
     else if (!strcmp(what, "view"))
         *got = home_view;
     else if (!strcmp(what, "pal"))

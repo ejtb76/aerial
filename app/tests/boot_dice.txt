@@ -1,0 +1,18 @@
+# ETHER's start with no patch kept (run with ETHER_BOOT_DICE=1: tests/run_tests.sh does): once the air is heard, a
+# throw of everything (SAVE lit: not the kept patch); SAVE keeps it, and the next start plays it, with no throw
+wait 50
+expect boot_dice 1
+expect dirty 0
+wait 1500
+expect boot 0
+expect dirty 1
+expect on 1
+shot boot_dice.png
+tap SAVE
+wait 300
+expect dirty 0
+reboot
+wait 1500
+expect boot_dice 0
+expect dirty 0
+expect on 1

@@ -1,0 +1,11 @@
+# ETHER's start: silent until the air is heard (here at once: the simulator's radio), then a moment for the air's
+# ranges to settle, then the voice on and our bar from its start; the landing page says LISTENING... meanwhile
+wav boot.wav
+wait 50
+expect on 0
+expect boot 1
+shot boot_listening.png
+wait 1500
+expect boot 0
+expect on 1
+wavstop

@@ -9,6 +9,10 @@
 
 #define APP_NAME "ETHER"
 #define APP_SPLASH_RGB RGB(120, 200, 255)
+#define APP_SPLASH                       /* the picture (assets/splash.png) and the version: app_splash, app.c */
+void app_splash(void);
+#define APP_BOOT                         /* app_boot: the splash stays a while */
+void app_boot(void);
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 
 #define APP_TICK                         /* app_tick: MIDI in (stamped), the clock, THRU, clock out: 1 kHz */
@@ -38,3 +42,5 @@ void app_say(const char *a, const char *b);
 
 #define APP_HOST_EXPECT
 int app_expect(const char *what, int *got);
+#define APP_HOST_CMD                     /* "splash": the start's picture (the simulator's start skips it) */
+int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d);

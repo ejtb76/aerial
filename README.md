@@ -41,6 +41,16 @@ again over RANGE (1 to 120 s). So a source spans 0 to 1 whatever the room's leve
 
 ## The landing page
 
+ETHER starts silent and says LISTENING... until the Wi-Fi receiver hears the air (a few seconds: Bluetooth starts the
+radio first, and its start holds the sound a moment). Then the voice fades in and the pattern starts from the bar's
+beginning, so what plays first is already the air's. It sends no Start then: an FM-1 switched on does not start the
+others. Without the air after 8 seconds (a radio that cannot start), it plays anyway.
+
+It starts with the patch kept by SAVE alone. Loading a preset (SEL + key) does not change that: to start with a
+preset, load it and press SAVE alone. With no patch kept (the first start, or one saved by a version too old to read),
+it throws everything as ARP does, once the air is heard, the air's first readings seeding the dice (the start's timing
+alone is much the same every time, and so would the throw be). SAVE is lit then: press it to keep the throw.
+
 ETHER opens on a picture of the sound: a landscape of points, seen from above at an angle (isometric), drifting away
 from you. The front row is now; about ten times a second a new one comes in and the older ones move back.
 
@@ -332,6 +342,13 @@ python base/tools/fm1_install.py app/build/ether.fwsc
 ```
 
 It installs like GABBERKIX does, and the same installer puts any other firmware back afterwards.
+
+## The splash
+
+At power-on the FM-1 shows ETHER's picture (`assets/splash.png`, 240 × 240, scaled from `assets/ether_screen.png`) and
+the version, for 2.5 seconds, while ETHER starts silent and listens. To change it: a new 240 × 240 PNG there, then
+`python -I tools/make_splash.py assets/splash.png app/splash.inc` (64 colours, a byte a pixel: 57.6 KB of flash; 16
+colours lost the picture's cream glow).
 
 ## Building
 
