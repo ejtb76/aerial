@@ -1,0 +1,53 @@
+# ETHER: the palettes. SEL held + ALGORITHM steps through ETHER, EMBER, AURORA, DUSK, ICE, MOSS and round; ALGORITHM
+# alone still the view
+wait 4000
+expect pal 0
+wait 2500
+expect pal 0
+expect view 0
+shot pal0.png
+press SEL
+turn ALGO 1
+release SEL
+turn ALGO 1
+wait 2500
+expect pal 1
+expect view 1
+shot pal1.png
+press SEL
+turn ALGO 1
+release SEL
+turn ALGO 1
+wait 2500
+expect pal 2
+expect view 2
+shot pal2.png
+press SEL
+turn ALGO 1
+release SEL
+turn ALGO 1
+wait 2500
+expect pal 3
+expect view 3
+shot pal3.png
+press SEL
+turn ALGO 1
+release SEL
+turn ALGO 1
+wait 2500
+expect pal 4
+expect view 0
+shot pal4.png
+press SEL
+turn ALGO 1
+release SEL
+turn ALGO 2
+wait 2500
+expect pal 5
+expect view 2
+shot pal5.png
+press SEL
+turn ALGO 1
+release SEL
+wait 200
+expect pal 0

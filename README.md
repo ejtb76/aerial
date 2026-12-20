@@ -60,7 +60,11 @@ ALGORITHM chooses how the field is drawn, ARP throws one too, and SAVE keeps the
 - **RIDGES:** each row a line across, seen from the front; the newest at the bottom, the older ones higher up and
   behind it.
 - **RINGS:** each row a ring around the middle, the newest the innermost, the older ones spreading out like waves.
-- **MOSAIC:** the field from above, a coloured tile for each point, time running down the screen. ARP
+- **MOSAIC:** the field from above, a coloured tile for each point, time running down the screen.
+
+SEL held + ALGORITHM chooses the palette, from the field's low to its high: ETHER (violet, blue, cyan, warm white),
+EMBER (dark red, orange, yellow, white), AURORA (teal, green, light green, lilac), DUSK (purple, magenta, salmon,
+peach), ICE (steel blue to ice white) and MOSS (dark green, olive, moss, cream). ARP throws one too, and SAVE keeps it. ARP
 throws everything (as on MOD MATRIX), PRESETS changes the scale, the keys and presets work as everywhere, and SELECT
 goes on to MOD MATRIX and the other pages.
 
@@ -173,8 +177,8 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
 | Control | What it does |
 | --- | --- |
 | **SELECT** | The page: ETHER (the landing page), MOD MATRIX, STEP, VOICE, FILTER, ENVELOPE, DELAY, REVERB, AIR |
-| **K1-K4** | The page's top row; **SEL** held + K1-K4: its second row |
-| **ALGORITHM** | On ETHER: the view (TERRAIN, RIDGES, RINGS, MOSAIC). On MOD MATRIX: the slot (1-8). K1 sets its source, K2 its destination, K3 its amount, K4 its smoothing |
+| **K1-K4** | The page's top row; **SEL** held + K1-K4: its second row (the page says so under it; the row K1-K4 turn is the bright one) |
+| **ALGORITHM** | On ETHER: the view (TERRAIN, RIDGES, RINGS, MOSAIC); with SEL held, the palette. On MOD MATRIX: the slot (1-8). K1 sets its source, K2 its destination, K3 its amount, K4 its smoothing |
 | **PRESETS** | The scale, on any page; MOD MATRIX shows the key (root and scale) under the slots |
 | **ARP** | Throw the dice on the page shown (below); **SEL** held + ARP: the last throw undone |
 | **Keys** | The root (lit). In STEP mode a key also starts the envelope |
@@ -222,9 +226,9 @@ the cutoff, ENV>CUT and the matrix's pulls on the filter moderate, and the warme
 longer, with a drone beneath, and the space larger and darker. Measured: shrill throws went from 43 % to a few.
 
 - **On ETHER and MOD MATRIX:** everything: every slot again, every page's values (as below), the keys' octave and the
-  landing page's view. Slot 1 always goes to PITCH, so a melody stays. Each other slot is on four times in five, with
-  a destination none of the others has. Amounts are 25 to 90; GAP gets 15 to 40, CUTOFF 15 to 50, RESO 10 to 40, and
-  DIV 15 to 40 up or down.
+  landing page's view and palette. Slot 1 always goes to PITCH, so a melody stays. Each other slot is on four times in
+  five, with a destination none of the others has. Amounts are 25 to 90; GAP gets 15 to 40, CUTOFF 15 to 50, RESO 10
+  to 40, and DIV 15 to 40 up or down.
 - **Signs:** one amount in four is negative. VOLUME's always is, so it dips; PITCH's, DENSITY's and GAP's never are,
   so the melody never falls quiet.
 - **The octave:** the register where the root (the key played last) lands on C2 to D3 is likeliest; a little lower or

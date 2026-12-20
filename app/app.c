@@ -49,13 +49,17 @@ static volatile uint8_t midi_ch;         /* the notes heard: 0 every channel, 1.
 enum { VIEW_TERRAIN, VIEW_RIDGES, VIEW_RINGS, VIEW_MOSAIC, VIEW_N };   /* the landing page's views */
 static const char *const VIEW_NAME[VIEW_N] = {"TERRAIN", "RIDGES", "RINGS", "MOSAIC"};
 static uint8_t home_view;                /* (kept with SAVE, beside the channel)  */
+enum { PAL_N = 6 };                      /* the landing page's palettes */
+static const char *const PAL_NAME[PAL_N] = {"ETHER", "EMBER", "AURORA", "DUSK", "ICE", "MOSS"};
+static uint8_t home_pal;                 /* (kept with SAVE too) */
 /* the settings beside the patch: the MIDI channel the notes are heard on */
 #define SETTINGS_MAGIC 0x45545331u       /* "ETS1" */
 typedef struct {
     uint32_t magic;
     uint8_t midi_ch;
     uint8_t view;                        /* the landing page's view (0 in a record from before the views: TERRAIN) */
-    uint8_t rsv[2];
+    uint8_t pal;                         /* .. its palette (0 in a record from before them: ETHER) */
+    uint8_t rsv[1];
 } settings_t;
 
 /* the presets: one a key (27), in two store objects (one holds 3840 bytes at most): keys 0..13, 14..26 */
@@ -158,6 +162,7 @@ void app_init(void)
         {
             midi_ch = (uint8_t)(st.midi_ch > 16u ? 0u : st.midi_ch);
             home_view = (uint8_t)(st.view < VIEW_N ? st.view : 0u);
+            home_pal = (uint8_t)(st.pal < PAL_N ? st.pal : 0u);
         }
     }
     synth_init();
@@ -626,7 +631,8 @@ static void dice_page(uint32_t page)     /* MOD MATRIX: everything; another page
     if (page == PG_MOD || page == PG_HOME) {
         synth_dice_matrix(&patch, dice);
         octave = (int8_t)synth_dice_octave(41 + (int)root_key, dice);   /* (the keys' octave too: lower likelier) */
-        home_view = (uint8_t)dice(VIEW_N);   /* (and the landing page's view) */
+        home_view = (uint8_t)dice(VIEW_N);   /* (and the landing page's view and palette) */
+        home_pal = (uint8_t)dice(PAL_N);
         synth_root = root_of(root_key);
         for (pg = 0; pg < PG_N; pg++)
             if (pg != PG_MOD && pg != PG_HOME)
@@ -648,7 +654,7 @@ static void save_patch(void)
     keep.root_key = root_key;
     keep.pt = patch;
     if (plat_store_save(OBJ_PATCH, &keep, sizeof keep) == 0) {
-        settings_t st = {SETTINGS_MAGIC, midi_ch, home_view, {0, 0}};
+        settings_t st = {SETTINGS_MAGIC, midi_ch, home_view, home_pal, {0}};
         (void)plat_store_save(OBJ_SETTINGS, &st, sizeof st);   /* (the MIDI channel, with it) */
         dirty = 0;
         app_say("SAVED", "");
@@ -861,10 +867,16 @@ static void input(void)
     }
     if ((e = plat_enc(EN_PRESET)) != 0)  /* PRESETS, on any page: the scale */
         turn_param(P_SCALE, e > 0 ? 1 : -1);
-    if ((e = plat_enc(EN_ALGO)) != 0 && ui.page == PG_HOME && !ui.link) {   /* the landing page: its view */
-        home_view = (uint8_t)((home_view + (e > 0 ? 1u : VIEW_N - 1u)) % VIEW_N);
+    if ((e = plat_enc(EN_ALGO)) != 0 && ui.page == PG_HOME && !ui.link) {   /* the landing page: its view; with SEL
+                                                                               * held, its palette */
+        if (sel) {
+            home_pal = (uint8_t)((home_pal + (e > 0 ? 1u : PAL_N - 1u)) % PAL_N);
+            app_say("PALETTE", PAL_NAME[home_pal]);
+        } else {
+            home_view = (uint8_t)((home_view + (e > 0 ? 1u : VIEW_N - 1u)) % VIEW_N);
+            app_say("VIEW", VIEW_NAME[home_view]);
+        }
         dirty = 1;
-        app_say("VIEW", VIEW_NAME[home_view]);
     } else if (e != 0 && ui.page == PG_MOD) {
         char t[4];
         ui.slot = (uint8_t)((ui.slot + (e > 0 ? 1u : NSLOT - 1u)) % NSLOT);
@@ -1074,10 +1086,15 @@ static void draw_page(void)
             cv_text(236 - text_w(&FONT_T, "PRESETS: SCALE"), 79, &FONT_T, "PRESETS: SCALE", C_DIM);
         }
     } else {
-        for (i = 0; i < 4u; i++)
-            cell(4 + (int32_t)i * 60, 4, PAGE_P[ui.page][i], 0);
-        for (i = 0; i < 4u; i++)
-            cell(4 + (int32_t)i * 60, 50, PAGE_P[ui.page][4u + i], !((ui.btn >> B_SEL) & 1u));
+        int sel = (ui.btn >> B_SEL) & 1u, lower = 0;
+        for (i = 0; i < 4u; i++)         /* the row K1-K4 turn bright, the other dim: SEL held, the lower one */
+            cell(4 + (int32_t)i * 60, 4, PAGE_P[ui.page][i], sel);
+        for (i = 0; i < 4u; i++) {
+            cell(4 + (int32_t)i * 60, 50, PAGE_P[ui.page][4u + i], !sel);
+            lower |= PAGE_P[ui.page][4u + i] != NONE;
+        }
+        if (lower)                       /* how to reach the lower row */
+            cv_text(4, 82, &FONT_T, "HOLD SEL: K1-K4 TURN THIS ROW", sel ? C_HI : C_DIM);
     }
     cv_blit(0, 26);
 }
@@ -1190,9 +1207,20 @@ static void home_row(void)               /* a new row at the front, the others o
         home_rows++;
 }
 
-static uint16_t home_rgb(float h, float near)   /* a point's colour: by height, dimmer far away */
+/* the palettes: four colours each, from the field's low to its high (SEL + ALGORITHM on the landing page; ARP throws
+ * one too) */
+static const uint8_t PALETTE[PAL_N][4][3] = {
+    {{70, 40, 140}, {40, 120, 230}, {110, 230, 255}, {255, 215, 150}},   /* ETHER: violet, blue, cyan, warm white */
+    {{90, 10, 10}, {220, 70, 20}, {255, 170, 40}, {255, 245, 200}},      /* EMBER: dark red, orange, yellow, white */
+    {{10, 70, 80}, {20, 170, 110}, {150, 240, 140}, {210, 170, 255}},    /* AURORA: teal, green, light green, lilac */
+    {{70, 20, 100}, {190, 50, 150}, {250, 130, 120}, {255, 210, 170}},   /* DUSK: purple, magenta, salmon, peach */
+    {{40, 60, 90}, {100, 130, 170}, {180, 205, 230}, {245, 250, 255}},   /* ICE: steel blue, grey blue, ice, white */
+    {{20, 60, 30}, {100, 120, 40}, {200, 190, 80}, {250, 240, 200}},     /* MOSS: dark green, olive, moss, cream */
+};
+
+static uint16_t home_rgb(float h, float near)   /* a point's colour: by height, in the palette, dimmer far away */
 {
-    static const uint8_t ST[4][3] = {{70, 40, 140}, {40, 120, 230}, {110, 230, 255}, {255, 215, 150}};
+    const uint8_t(*ST)[3] = PALETTE[home_pal % PAL_N];
     float t = fm_clampf(h * 1.5f, 0.0f, 1.0f) * 3.0f, f, l = 0.55f + 0.45f * near;   /* (the colours reach their
                                                          * warm top at two thirds of a hill's height; far rows still seen) */
     uint32_t i = (uint32_t)t;
@@ -1314,7 +1342,7 @@ static void draw_home(uint32_t now)
         int32_t x = cv_text(8, 6, &FONT_B, ui.msg[0], C_WHITE);
         cv_text(x + 8, 6, &FONT_B, ui.msg[1], C_HI);
     } else {
-        cv_text(8, 6, &FONT_B, "ETHER", RGB(150, 210, 255));
+        cv_text(8, 6, &FONT_B, "ETHER", home_rgb(0.5f, 1.0f));   /* (the palette's light colour) */
         t[0] = 0;
         note_text(synth_fired ? synth_note : rnote, n);
         text_cat(t, n);
@@ -1408,6 +1436,8 @@ int app_expect(const char *what, int *got)
         *got = clock_ext;
     else if (!strcmp(what, "view"))
         *got = home_view;
+    else if (!strcmp(what, "pal"))
+        *got = home_pal;
     else if (!strcmp(what, "octave"))
         *got = octave;
     else if (!strcmp(what, "link"))
