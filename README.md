@@ -8,7 +8,7 @@ else is playing.
 
 - **Install:** [ejtb76.github.io/aerial](https://ejtb76.github.io/aerial/) (Chrome or Edge, FM-1 on USB); or with
   Python, see [Installing](#installing)
-- **Identity:** `FM-1_819XXYYZZ` (0.3.0 is `FM-1_819000300`)
+- **Identity:** `FM-1_819XXYYZZ` (0.3.1 is `FM-1_819000301`)
 - **Licence:** GPL-3.0-only (see [LICENSE](LICENSE)). Every sound is synthesized.
 - **Built on:** [fm1-base](https://github.com/charlesvestal/fm1-base) and felucca-bsp, from Felucca by Leo Kuroshita
   (Hügelton Instruments), with fm1-base's own Bluetooth and Wi-Fi stacks from Optimist by Henri David. Its installer
