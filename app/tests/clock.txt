@@ -1,4 +1,4 @@
-# ETHER's clock: ours at 110 BPM in 1/8, then a MIDI clock at 125 BPM followed, its Stop, PLAY back to ours
+# AERIAL's clock: ours at 110 BPM in 1/8, then a MIDI clock at 125 BPM followed, its Stop, PLAY back to ours
 wait 2000
 expect ext 0
 expect pulses >80

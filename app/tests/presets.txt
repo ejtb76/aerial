@@ -1,7 +1,7 @@
-# ETHER: presets on the keys. SAVE held + key 3 keeps the patch there (and key 20: the second store object); the cutoff
+# AERIAL: presets on the keys. SAVE held + key 3 keeps the patch there (and key 20: the second store object); the cutoff
 # and the scale changed; SEL + key 3 loads it: the cutoff back, the scale too (the preset's: 8); the root kept. An empty key says
 # so. Kept over a restart. SAVE alone still keeps the power-on patch. P_CUTOFF is p17, P_SCALE p2
-turn SELECT 1                    # (from ETHER, the landing page, to MOD MATRIX: as the pages ran before it)
+turn SELECT 1                    # (from AERIAL, the landing page, to MOD MATRIX: as the pages ran before it)
 wait 2500
 expect p17 72
 press SAVE

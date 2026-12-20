@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""ETHER probe's log: the readings the FM-1 sends over USB-MIDI (one SysEx frame a window, about 60 a second) into CSV
+"""AERIAL probe's log: the readings the FM-1 sends over USB-MIDI (one SysEx frame a window, about 60 a second) into CSV
 files, one per source (BT, WIFI, KEYS), with a line on the terminal twice a second. Ctrl-C ends it and prints, for
 each source, every reading's mean per marker (REC on the FM-1 counts them up), so "hand off" (marker 0) and "hand on"
 (marker 1) sit side by side.
 
-    python tools/ether_log.py                 the FM-1 found by its port name (ETHER, FM-1)
-    python tools/ether_log.py --port NAME     another port
-    python tools/ether_log.py --list          the MIDI ports
-    python tools/ether_log.py --out DIR       where the CSV files go (default: logs/)
-    python tools/ether_log.py --seconds 30    stop by itself after 30 seconds
+    python tools/aerial_log.py                 the FM-1 found by its port name (AERIAL, FM-1)
+    python tools/aerial_log.py --port NAME     another port
+    python tools/aerial_log.py --list          the MIDI ports
+    python tools/aerial_log.py --out DIR       where the CSV files go (default: logs/)
+    python tools/aerial_log.py --seconds 30    stop by itself after 30 seconds
 
 Needs mido and python-rtmidi (pip install mido python-rtmidi).
 
@@ -42,7 +42,7 @@ def get7(d, i, n):
 
 
 def decode(d):
-    """a frame's data (between F0 and F7) -> dict, or None when it is not ETHER's"""
+    """a frame's data (between F0 and F7) -> dict, or None when it is not AERIAL's"""
     if len(d) < 17 or list(d[:4]) != [0x7D, 0x45, 0x54, 0x01]:
         return None
     mode = d[4]
@@ -74,7 +74,7 @@ def pick_port(names, want):
     if want:
         hits = [n for n in names if want.lower() in n.lower()]
     else:
-        hits = [n for n in names if "ether" in n.lower()] or [n for n in names if "fm-1" in n.lower()]
+        hits = [n for n in names if "aerial" in n.lower()] or [n for n in names if "fm-1" in n.lower()]
     return hits[0] if hits else None
 
 
@@ -119,7 +119,7 @@ class Stats:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="ETHER probe's readings to CSV")
+    ap = argparse.ArgumentParser(description="AERIAL probe's readings to CSV")
     ap.add_argument("--port", help="the MIDI input port (part of its name)")
     ap.add_argument("--list", action="store_true", help="list the MIDI ports")
     ap.add_argument("--out", default="logs", help="the CSV files' folder")
@@ -128,21 +128,21 @@ def main():
     try:
         import mido
     except ImportError:
-        sys.exit("ether_log: needs mido and python-rtmidi (pip install mido python-rtmidi)")
+        sys.exit("aerial_log: needs mido and python-rtmidi (pip install mido python-rtmidi)")
     names = mido.get_input_names()
     if a.list:
         print("\n".join(names) or "(no MIDI inputs)")
         return 0
     port = pick_port(names, a.port)
     if not port:
-        sys.exit("ether_log: no ETHER FM-1 among the MIDI inputs (--list shows them; --port picks one)")
+        sys.exit("aerial_log: no AERIAL FM-1 among the MIDI inputs (--list shows them; --port picks one)")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     files, writers = {}, {}
     stats = Stats()
     last_print, frames = 0.0, 0
-    print(f"ether_log: {port} -> {out}/ether-{stamp}-*.csv (Ctrl-C ends)")
+    print(f"aerial_log: {port} -> {out}/aerial-{stamp}-*.csv (Ctrl-C ends)")
     try:
         with mido.open_input(port) as inp:
             t_end = time.time() + a.seconds if a.seconds > 0 else None
@@ -159,7 +159,7 @@ def main():
                 frames += 1
                 mode = f["mode"]
                 if mode not in writers:
-                    fh = open(out / f"ether-{stamp}-{mode}.csv", "w", newline="", encoding="utf-8")
+                    fh = open(out / f"aerial-{stamp}-{mode}.csv", "w", newline="", encoding="utf-8")
                     files[mode] = fh
                     writers[mode] = csv.writer(fh)
                     writers[mode].writerow(["pc_time", "t_ms", "dt_ms", "tune", "marker"] + NAMES[mode])

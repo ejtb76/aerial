@@ -1,4 +1,4 @@
-# ETHER: the landing page's views. ALGORITHM steps through TERRAIN, RIDGES, RINGS, MOSAIC and round; ARP throws one
+# AERIAL: the landing page's views. ALGORITHM steps through TERRAIN, RIDGES, RINGS, MOSAIC and round; ARP throws one
 # with the rest (and the keys' octave), SEL + ARP takes both back
 wait 5000
 expect view 0

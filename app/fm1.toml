@@ -1,9 +1,9 @@
-# ETHER's build settings (fm1-base's tools/build.py, through ./build.sh)
-name = "ETHER"                 # APP_NAME is in app.h; this names the build's files: ether.fwsc
+# AERIAL's build settings (fm1-base's tools/build.py, through ./build.sh)
+name = "AERIAL"                 # APP_NAME is in app.h; this names the build's files: aerial.fwsc
 id_prefix = "FM-1_819"         # package identity: dev FM-1_81900. Free in the hub's catalogue (2026-11-25; 817 and
-                               # 818 are taken, 818 is GABBERKIX's): claim FM-1_819\d{6} if ETHER is ever submitted
-usb_manufacturer = "ETHER"
-usb_product = "ETHER FM-1"
+                               # 818 are taken, 818 is GABBERKIX's): claim FM-1_819\d{6} if AERIAL is ever submitted
+usb_manufacturer = "AERIAL"
+usb_product = "AERIAL FM-1"
 include = ["synth", "clock"]
 o2 = ["synth/*.c", "clock/*.c"]   # the sound and the clock follower, at -O2
 ble = true                     # the radio: the own Bluetooth stack starts it (Bluetooth MIDI comes with it)
@@ -12,17 +12,17 @@ ble_midi_time = true           # Bluetooth MIDI by the sender's time: a clock ov
 ble_central = true             # and to Bluetooth MIDI devices (another FM-1): the connections page (EDIT)
 usb_host = true                # the USB port hosts a MIDI device (another FM-1) when asked: the connections page
 wifi = true
-wifi_stack = "own"             # fm1-base's own Wi-Fi: ETHER takes the receiver's frames itself (air.c)
+wifi_stack = "own"             # fm1-base's own Wi-Fi: AERIAL takes the receiver's frames itself (air.c)
 usb_audio_in = false           # (Wi-Fi needs the RAM)
 usb_audio_out = false
 licence = "GPL-3.0-only"
 author = "Presethead"
 # the site (tools/make_site.py) and firmware.json, for firmware hubs (fm1-base's docs/FIRMWARE-JSON.md)
 tagline = "A synth for the FM-1 that the Wi-Fi air plays"
-repo = "https://github.com/ejtb76/ether"
-install = "https://ejtb76.github.io/ether/install/"
-site = "https://ejtb76.github.io/ether/"
+repo = "https://github.com/ejtb76/aerial"
+install = "https://ejtb76.github.io/aerial/install/"
+site = "https://ejtb76.github.io/aerial/"
 screenshot = "app/site/img/screen.png"
 credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments), with fm1-base's own Bluetooth and Wi-Fi stacks from Optimist by Henri David."
-description = "ETHER turns the M-VAVE FM-1 into a synth that the Wi-Fi air plays: what the radio hears on one channel, through a mod matrix, chooses notes in a scale or chord on a clock and moves the sound."
+description = "AERIAL turns the M-VAVE FM-1 into a synth that the Wi-Fi air plays: what the radio hears on one channel, through a mod matrix, chooses notes in a scale or chord on a clock and moves the sound."
 tags = ["synth", "generative", "sequencer", "ambient"]

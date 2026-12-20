@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* ETHER's sound: a voice (two oscillators, a sub, noise, drive, a resonant state-variable filter, an envelope) that
+/* AERIAL's sound: a voice (two oscillators, a sub, noise, drive, a resonant state-variable filter, an envelope) that
  * steps through a scale on a clock, rhythmic noise bursts, a crusher and gaps for the raw edges, crackle as a source, a delay in
  * time with the clock and a reverb, each fed by a send and by throws (a step sent whole), and the mod matrix that lets
  * the air's readings move it all. Compiled apart at -O2 (fm1.toml o2); the app

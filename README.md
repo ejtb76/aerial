@@ -1,23 +1,23 @@
-# ETHER
+# AERIAL
 
 A synth for the M-VAVE FM-1 that the air plays, by Presethead. The FM-1's Wi-Fi receiver listens to one channel and
 counts what it hears. Through a mod matrix of eight slots, those readings choose the notes: in a scale, and only on
-the steps of a clock (ETHER's own, or a MIDI clock it follows). They also move the filter, the noise bursts, the
-crackle, the crusher and the effects. The keys choose the root and so the key, so ETHER fits with what else is
+the steps of a clock (AERIAL's own, or a MIDI clock it follows). They also move the filter, the noise bursts, the
+crackle, the crusher and the effects. The keys choose the root and so the key, so AERIAL fits with what else is
 playing.
 
-- **Install:** [ejtb76.github.io/ether](https://ejtb76.github.io/ether/) (Chrome or Edge, FM-1 on USB); or with
+- **Install:** [ejtb76.github.io/aerial](https://ejtb76.github.io/aerial/) (Chrome or Edge, FM-1 on USB); or with
   Python, see [Installing](#installing)
 - **Identity:** `FM-1_819XXYYZZ` (0.2.0 is `FM-1_819000200`)
 - **Licence:** GPL-3.0-only (see [LICENSE](LICENSE)). Every sound is synthesized.
 - **Built on:** [fm1-base](https://github.com/charlesvestal/fm1-base) and felucca-bsp, from Felucca by Leo Kuroshita
   (Hügelton Instruments), with fm1-base's own Bluetooth and Wi-Fi stacks from Optimist by Henri David. Its installer
   can always put M-VAVE's own firmware back.
-- **The air:** ETHER only listens to Wi-Fi. It never joins a network and sends nothing over it.
+- **The air:** AERIAL only listens to Wi-Fi. It never joins a network and sends nothing over it.
 
 ## The air: five sources
 
-ETHER never joins a network. It listens to one Wi-Fi channel and turns what it hears into five sources:
+AERIAL never joins a network. It listens to one Wi-Fi channel and turns what it hears into five sources:
 
 | Source | What it is |
 | --- | --- |
@@ -27,7 +27,7 @@ ETHER never joins a network. It listens to one Wi-Fi channel and turns what it h
 | **BUSY** | How much of the time the channel is busy |
 | **ERRORS** | Bad frames (CRC and PHY errors) per second |
 
-ETHER also has three sources of its own:
+AERIAL also has three sources of its own:
 
 - **LFO:** a sine.
 - **RANDOM:** a new value once per LFO cycle, glided to.
@@ -41,7 +41,7 @@ again over RANGE (1 to 120 s). So a source spans 0 to 1 whatever the room's leve
 
 ## The landing page
 
-ETHER starts silent and says LISTENING... until the Wi-Fi receiver hears the air (a few seconds: Bluetooth starts the
+AERIAL starts silent and says LISTENING... until the Wi-Fi receiver hears the air (a few seconds: Bluetooth starts the
 radio first, and its start holds the sound a moment). Then the voice fades in and the pattern starts from the bar's
 beginning, so what plays first is already the air's. It sends no Start then: an FM-1 switched on does not start the
 others. Without the air after 8 seconds (a radio that cannot start), it plays anyway.
@@ -51,7 +51,7 @@ preset, load it and press SAVE alone. With no patch kept (the first start, or on
 it throws everything as ARP does, once the air is heard, the air's first readings seeding the dice (the start's timing
 alone is much the same every time, and so would the throw be). SAVE is lit then: press it to keep the throw.
 
-ETHER opens on a picture of the sound: a landscape of points, seen from above at an angle (isometric), drifting away
+AERIAL opens on a picture of the sound: a landscape of points, seen from above at an angle (isometric), drifting away
 from you. The front row is now; about ten times a second a new one comes in and the older ones move back.
 
 - **Hills:** each of the eight sources is a hill at its own place across the field, as high as the source is.
@@ -61,7 +61,7 @@ from you. The front row is now; about ten times a second a new one comes in and 
   as it moves back, a wake through the field.
 - **Colour:** by height, from deep violet through blue and cyan to warm white; far points are dimmer and smaller.
 
-Above the field: ETHER, the note playing, the tempo and a dot for every step that plays. Below it: the key, and
+Above the field: AERIAL, the note playing, the tempo and a dot for every step that plays. Below it: the key, and
 ARP=RANDOMIZE as a reminder.
 
 ALGORITHM chooses how the field is drawn, ARP throws one too, and SAVE keeps the choice:
@@ -72,7 +72,7 @@ ALGORITHM chooses how the field is drawn, ARP throws one too, and SAVE keeps the
 - **RINGS:** each row a ring around the middle, the newest the innermost, the older ones spreading out like waves.
 - **MOSAIC:** the field from above, a coloured tile for each point, time running down the screen.
 
-SEL held + ALGORITHM chooses the palette, from the field's low to its high: ETHER (violet, blue, cyan, warm white),
+SEL held + ALGORITHM chooses the palette, from the field's low to its high: AERIAL (violet, blue, cyan, warm white),
 EMBER (dark red, orange, yellow, white), AURORA (teal, green, light green, lilac), DUSK (purple, magenta, salmon,
 peach), ICE (steel blue to ice white) and MOSS (dark green, olive, moss, cream). ARP throws one too, and SAVE keeps it. ARP
 throws everything (as on MOD MATRIX), PRESETS changes the scale, the keys and presets work as everywhere, and SELECT
@@ -139,18 +139,18 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
 - **SPAN:** 1 to 3 octaves above the root.
 - **The root:** the key you press. Key F3 gives F2, and OCT- / OCT+ move the keys an octave. The root is the scale's
   tonic and its lowest note: press A with SCALE on MINOR for A minor. A MIDI note does the same.
-- **The clock:** ETHER runs on its own TEMPO (40 to 240 BPM) until a MIDI clock comes in (USB, the TRS jack or
+- **The clock:** AERIAL runs on its own TEMPO (40 to 240 BPM) until a MIDI clock comes in (USB, the TRS jack or
   Bluetooth). Then it follows that clock, with the delay-locked loop GABBERKIX, Amenity and FMLarynx use; the header
   shows EXT and the tempo found. A Start puts a step on its first pulse, and Continue goes on where it was. A Start
-  always turns the voice on, however ETHER was stopped (by a Stop or by PLAY); it fades in within 30 ms, so the first
+  always turns the voice on, however AERIAL was stopped (by a Stop or by PLAY); it fades in within 30 ms, so the first
   beat is there. After a Stop the voice fades out and the steps wait (the header shows STOP), until the next Start or
-  until you press PLAY to go back to ETHER's own tempo. Half a second without pulses and no Stop: ETHER's own clock
+  until you press PLAY to go back to AERIAL's own tempo. Half a second without pulses and no Stop: AERIAL's own clock
   runs on.
-- **Sending the clock:** while ETHER runs on its own tempo, it sends MIDI clock to USB and Bluetooth, each pulse at
-  the moment it is heard, so another FM-1 (GABBERKIX, FMLarynx, Amenity) or a DAW follows ETHER. PLAY on sends
-  Start, and ETHER's bar starts again with it; PLAY off sends Stop.
+- **Sending the clock:** while AERIAL runs on its own tempo, it sends MIDI clock to USB and Bluetooth, each pulse at
+  the moment it is heard, so another FM-1 (GABBERKIX, FMLarynx, Amenity) or a DAW follows AERIAL. PLAY on sends
+  Start, and AERIAL's bar starts again with it; PLAY off sends Stop.
 - **THRU:** everything that comes in (but SysEx) goes on at once to the other outputs, never back where it came from,
-  so FM-1s can be chained. Incoming clock is held back while ETHER sends its own.
+  so FM-1s can be chained. Incoming clock is held back while AERIAL sends its own.
 
 ## The sound
 
@@ -176,7 +176,7 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
   (the envelope on the cutoff). The level stays within about 1 dB from no resonance to full.
 - **ENVELOPE:** STEP mode rises over ATTACK on every step that plays (and on a key), then falls over DECAY to FLOOR,
   which keeps a drone beneath. DRONE mode holds the voice open and changes only its note.
-- **DELAY:** a ping-pong delay whose TIME is a note value (1/32 to 1/2, triplets and dotted) at the tempo, ETHER's
+- **DELAY:** a ping-pong delay whose TIME is a note value (1/32 to 1/2, triplets and dotted) at the tempo, AERIAL's
   own or the MIDI clock's. A time longer than its 0.8 s is halved until it fits, so it stays on the beat. FDBK,
   THROW (the chance a played step goes in whole), SEND (a steady part always sent) and LEVEL (its return).
 - **REVERB:** a four-line reverb with SIZE, DAMP, THROW, SEND and LEVEL as the delay's; the delay's echoes go into
@@ -186,14 +186,14 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
 
 | Control | What it does |
 | --- | --- |
-| **SELECT** | The page: ETHER (the landing page), MOD MATRIX, STEP, VOICE, FILTER, ENVELOPE, DELAY, REVERB, AIR |
+| **SELECT** | The page: AERIAL (the landing page), MOD MATRIX, STEP, VOICE, FILTER, ENVELOPE, DELAY, REVERB, AIR |
 | **K1-K4** | The page's top row; **SEL** held + K1-K4: its second row (the page says so under it; the row K1-K4 turn is the bright one) |
-| **ALGORITHM** | On ETHER: the view (TERRAIN, RIDGES, RINGS, MOSAIC); with SEL held, the palette. On MOD MATRIX: the slot (1-8). K1 sets its source, K2 its destination, K3 its amount, K4 its smoothing |
+| **ALGORITHM** | On AERIAL: the view (TERRAIN, RIDGES, RINGS, MOSAIC); with SEL held, the palette. On MOD MATRIX: the slot (1-8). K1 sets its source, K2 its destination, K3 its amount, K4 its smoothing |
 | **PRESETS** | The scale, on any page; MOD MATRIX shows the key (root and scale) under the slots |
 | **ARP** | Throw the dice on the page shown (below); **SEL** held + ARP: the last throw undone |
 | **Keys** | The root (lit). In STEP mode a key also starts the envelope |
 | **OCT- / OCT+** | The keys an octave down / up |
-| **PLAY** | The voice on / off (a fade); after a MIDI clock's Stop, off and on runs ETHER's own clock again |
+| **PLAY** | The voice on / off (a fade); after a MIDI clock's Stop, off and on runs AERIAL's own clock again |
 | **SAVE** | Pressed alone: keep the patch (it loads at power-on); lit when changed since. **SAVE** held + a key: keep it as that key's preset |
 | **SEL** held + a key | Load that key's preset; **SEL** + ARP takes it back |
 | **REC** | A marker in the computer's log |
@@ -227,7 +227,7 @@ played last), the tempo and the Wi-Fi channel, so the sound and the chord change
 and in time. While SEL or
 SAVE is held, the keys that hold a preset light dim and the one loaded or saved last lights bright, and the keys set
 no root. SAVE acts on release, so a SAVE that took a key keeps nothing else. The presets are kept in the FM-1's
-flash (offsets 0xD4000 and 0xD2000) and survive a restart and an update of ETHER.
+flash (offsets 0xD4000 and 0xD2000) and survive a restart and an update of AERIAL.
 
 **The dice (ARP):** ambient by and large, by measuring hundreds of throws (tests/dice_test.c): what made a throw
 shrill was above all the filter's type, then a high ENV>CUT, a high cutoff, the matrix opening the filter, high notes,
@@ -235,7 +235,7 @@ and the RING, FM and SYNC oscillators. So the dice keep the filter a low-pass fo
 the cutoff, ENV>CUT and the matrix's pulls on the filter moderate, and the warmer oscillators likelier; envelopes are
 longer, with a drone beneath, and the space larger and darker. Measured: shrill throws went from 43 % to a few.
 
-- **On ETHER and MOD MATRIX:** everything: every slot again, every page's values (as below), the keys' octave and the
+- **On AERIAL and MOD MATRIX:** everything: every slot again, every page's values (as below), the keys' octave and the
   landing page's view and palette. Slot 1 always goes to PITCH, so a melody stays. Each other slot is on four times in
   five, with a destination none of the others has. Amounts are 25 to 90; GAP gets 15 to 40, CUTOFF 15 to 50, RESO 10
   to 40, and DIV 15 to 40 up or down.
@@ -254,7 +254,7 @@ The header shows the note playing, the tempo (or EXT and the tempo followed, or 
 step that plays. The AIR page shows each source's reading and the audio's share of the CPU. The bottom of every page
 shows the eight sources as the matrix takes them, the envelope and the output level.
 
-ETHER keeps its patch at flash offset 0xD6000 and its Wi-Fi record at 0xD8000, apart from GABBERKIX's presets and
+AERIAL keeps its patch at flash offset 0xD6000 and its Wi-Fi record at 0xD8000, apart from GABBERKIX's presets and
 settings. A patch and presets saved by the version before ORDER (version 5) are read and kept, with ORDER at AIR; an
 older patch (version 1 to 4, before OSC) is not loaded.
 
@@ -263,11 +263,11 @@ older patch (version 1 to 4, before OSC) is not loaded.
 A measuring firmware for the M-VAVE FM-1, by Presethead. It reads the raw numbers that the FM-1's Bluetooth and Wi-Fi
 receivers and its key converter produce. It shows them, sends them to a computer over USB and can play them as a
 tone. The goal is to find out which of them change when a hand, a phone, a microwave oven or a running appliance comes
-near the FM-1. The ETHER drone synth will be built on the readings that do.
+near the FM-1. The AERIAL drone synth will be built on the readings that do.
 
-The measuring firmware that ETHER was built on. It is a lab tool, not a release. Its identity is `FM-1_819900`, its
-own within ETHER's `FM-1_819` (free in the hub's catalogue on 2026-11-25). Build it with
-`python3 base/tools/build.py probe`; it installs as `probe/build/ether_probe.fwsc`.
+The measuring firmware that AERIAL was built on. It is a lab tool, not a release. Its identity is `FM-1_819900`, its
+own within AERIAL's `FM-1_819` (free in the hub's catalogue on 2026-11-25). Build it with
+`python3 base/tools/build.py probe`; it installs as `probe/build/aerial_probe.fwsc`.
 
 ### Sources
 
@@ -314,7 +314,7 @@ A green dot in front of a reading means it moved in the last two seconds. That s
 
 ```
 pip install mido python-rtmidi
-python tools/ether_log.py
+python tools/aerial_log.py
 ```
 
 The logger writes one CSV per source to `logs/` (one row per window: the computer's time, the FM-1's time, the window
@@ -323,30 +323,30 @@ reading's mean and standard deviation per marker side by side, and which reading
 
 ## Installing
 
-1. Open **https://ejtb76.github.io/ether/** in Chrome or Edge and connect the FM-1 by USB with a cable that carries
+1. Open **https://ejtb76.github.io/aerial/** in Chrome or Edge and connect the FM-1 by USB with a cable that carries
    data.
 2. Choose **Install** and follow the page. Don't unplug the FM-1 until the page says Done; if the install stops, plug
    it back in and press Install again: it carries on.
-3. To leave ETHER, use the same page: **Back to the stock firmware**, or install any other firmware.
+3. To leave AERIAL, use the same page: **Back to the stock firmware**, or install any other firmware.
 
-Each release on GitHub has the firmware as `ether-X.Y.Z.fwsc`, for other installers such as The Firmware Hub.
+Each release on GitHub has the firmware as `aerial-X.Y.Z.fwsc`, for other installers such as The Firmware Hub.
 
 **What it keeps:** the patch, the 27 presets and the Wi-Fi record, in the FM-1's flash outside the firmware (offsets
-0xD2000 to 0xD9FFF): they survive a restart and an update of ETHER. ETHER does not read other firmwares' projects or
+0xD2000 to 0xD9FFF): they survive a restart and an update of AERIAL. AERIAL does not read other firmwares' projects or
 samples, and another firmware may erase its presets.
 
 Over USB with Python instead (mido and python-rtmidi):
 
 ```
-python base/tools/fm1_install.py app/build/ether.fwsc
+python base/tools/fm1_install.py app/build/aerial.fwsc
 ```
 
 It installs like GABBERKIX does, and the same installer puts any other firmware back afterwards.
 
 ## The splash
 
-At power-on the FM-1 shows ETHER's picture (`assets/splash.png`, 240 × 240, scaled from `assets/ether_screen.png`) and
-the version, for 2.5 seconds, while ETHER starts silent and listens. To change it: a new 240 × 240 PNG there, then
+At power-on the FM-1 shows AERIAL's picture (`assets/splash.png`, 240 × 240, scaled from `assets/ether_screen.png`) and
+the version, for 2.5 seconds, while AERIAL starts silent and listens. To change it: a new 240 × 240 PNG there, then
 `python -I tools/make_splash.py assets/splash.png app/splash.inc` (64 colours, a byte a pixel: 57.6 KB of flash; 16
 colours lost the picture's cream glow).
 
@@ -356,8 +356,8 @@ In WSL or on Linux, with the JieLi toolchain in `~/.jieli/toolchain` (see fm1-ba
 
 ```
 git submodule update --init --recursive
-sh build.sh                     # app/build/ether.fwsc
-sh build.sh --host              # the host simulator: app/build/host/ether_host app/tests/clock.txt OUTDIR
+sh build.sh                     # app/build/aerial.fwsc
+sh build.sh --host              # the host simulator: app/build/host/aerial_host app/tests/clock.txt OUTDIR
 gcc -O2 -DPLAT_HOST -Ibase/include -Iapp/synth tests/synth_test.c app/synth/synth.c -lm -o build/synth_test
 ./build/synth_test              # the notes in the scale, DENSITY's share, the level, the delay on the beat, GAP, throws
 ```

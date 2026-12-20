@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* ETHER's sound on the computer: the notes a step plays stay in the scale and within SPAN above the root, DENSITY
+/* AERIAL's sound on the computer: the notes a step plays stay in the scale and within SPAN above the root, DENSITY
  * sets the share of steps that play, and the output (written to a WAV) has no clicks beyond its own crackle and stays
  * under full scale.  cc -O2 -DPLAT_HOST -Ibase/include -Iapp/synth tests/synth_test.c app/synth/synth.c -lm */
 #include <stdio.h>

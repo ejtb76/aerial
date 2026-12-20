@@ -1,6 +1,6 @@
-# ETHER: DIV as a destination. Slot 8 (NOISE > REV THROW) becomes RANDOM > DIV at +100, with a fast LFO (RANDOM a new
+# AERIAL: DIV as a destination. Slot 8 (NOISE > REV THROW) becomes RANDOM > DIV at +100, with a fast LFO (RANDOM a new
 # value each cycle): the division the steps run at moves away from 1/8 (div 3) and back; never slower than 1/8 (a positive amount)
-turn SELECT 1                    # (from ETHER, the landing page, to MOD MATRIX: as the pages ran before it)
+turn SELECT 1                    # (from AERIAL, the landing page, to MOD MATRIX: as the pages ran before it)
 turn ALGO 7
 turn K1 4
 turn K2 4

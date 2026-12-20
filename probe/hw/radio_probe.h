@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* ETHER probe: the register reads and the few writes the probe makes to the FM-1's radio, kept apart from the app
+/* AERIAL probe: the register reads and the few writes the probe makes to the FM-1's radio, kept apart from the app
  * (fm1.toml vendored = ["hw/"]: an app's own hardware code outside the BSP, tools/build.py). Everything here is an
  * experiment: which of these numbers move with the air around the FM-1 is what the probe is for.
  *

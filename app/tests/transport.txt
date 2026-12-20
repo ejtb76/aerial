@@ -1,4 +1,4 @@
-# ETHER: the transport from outside. PLAY off (the voice off); a Start and a MIDI clock from USB: the voice on, the
+# AERIAL: the transport from outside. PLAY off (the voice off); a Start and a MIDI clock from USB: the voice on, the
 # steps on the clock (EXT); a Stop: the voice off, the steps wait; a Start again: on again; then PLAY after a Stop:
 # ours again
 wait 1500

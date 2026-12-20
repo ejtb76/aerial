@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# ETHER probe: the screen's text <TAB> what a screen reader says (fm1-reader)
-# url: https://ejtb76.github.io/ether/words/
-ETHER	ether
+# AERIAL probe: the screen's text <TAB> what a screen reader says (fm1-reader)
+# url: https://ejtb76.github.io/aerial/words/
+AERIAL	aerial
 BT	Bluetooth
 WIFI	wifi
 MHZ	megahertz

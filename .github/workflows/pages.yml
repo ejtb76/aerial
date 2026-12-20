@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# ETHER's site on GitHub Pages, made when a release is published (or by hand, for the latest release), as
+# AERIAL's site on GitHub Pages, made when a release is published (or by hand, for the latest release), as
 # GABBERKIX's, FMLarynx's and Amenity's:
 #   index.html  the front page (app/site/landing.md)        install/  the web installer, with the release's package
-#   emu/        ETHER in the browser                         firmware/ the package, to download
+#   emu/        AERIAL in the browser                         firmware/ the package, to download
 #   words/      the screen reader's words
 # made by fm1-base's tools/make_site.py from the release's attested package (release.yml), not a new build of it;
 # it goes to Pages as an Actions artifact, not into git.
@@ -68,8 +68,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/pkg
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "ether-$VERSION.fwsc" --dir build/pkg
-          gh attestation verify "build/pkg/ether-$VERSION.fwsc" --repo "$GITHUB_REPOSITORY" \
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "aerial-$VERSION.fwsc" --dir build/pkg
+          gh attestation verify "build/pkg/aerial-$VERSION.fwsc" --repo "$GITHUB_REPOSITORY" \
             --signer-workflow zvenson/fm1-build/.github/workflows/build.yml
       - name: The site
         env:
@@ -78,7 +78,7 @@ jobs:
           set -euo pipefail
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           sh build.sh --web --release "$VERSION"
-          python3 base/tools/make_site.py app "build/pkg/ether-$VERSION.fwsc" "$VERSION" build/site
+          python3 base/tools/make_site.py app "build/pkg/aerial-$VERSION.fwsc" "$VERSION" build/site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

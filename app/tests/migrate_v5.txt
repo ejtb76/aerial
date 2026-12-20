@@ -1,4 +1,4 @@
-# ETHER: a patch and a preset saved by version 5 (6912bc9), for migrate_v6.txt: build 6912bc9's app for the host, run this, then FM1B_FLASH=v5.img the current one with migrate_v6.txt
+# AERIAL: a patch and a preset saved by version 5 (6912bc9), for migrate_v6.txt: build 6912bc9's app for the host, run this, then FM1B_FLASH=v5.img the current one with migrate_v6.txt
 wait 2500
 turn SELECT 4
 spin K1 -30

@@ -1,10 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# ETHER's tests (in WSL or on Linux):
+# AERIAL's tests (in WSL or on Linux):
 #   - the sound on the computer (tests/synth_test.c): the notes in the scale or chord, the arpeggios, SLIDE, DENSITY,
 #     the delay on the beat, GAP, the throws, the crackle's grid, every oscillator's level
 #   - the dice (tests/dice_test.c): 100 throws at 90 and 150 BPM, shrill and busy ones few
-#   - the host simulator runs every script in app/tests/ (but migrate_*: they need a flash image an older ETHER
+#   - the host simulator runs every script in app/tests/ (but migrate_*: they need a flash image an older AERIAL
 #     saved, see migrate_v5.txt); a script fails on a FAIL line or a non-zero exit
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -24,9 +24,9 @@ for t in app/tests/*.txt; do
     name="$(basename "$t" .txt)"
     case "$name" in migrate_*) continue ;; esac
     env=""
-    case "$name" in boot_dice) env="ETHER_BOOT_DICE=1" ;; esac   # (the others start from the default patch)
+    case "$name" in boot_dice) env="AERIAL_BOOT_DICE=1" ;; esac   # (the others start from the default patch)
     mkdir -p "$OUT/$name"
-    if env $env app/build/host/ether_host "$t" "$OUT/$name" >"$OUT/$name.log" 2>&1 && ! grep -q '^ *FAIL' "$OUT/$name.log"; then
+    if env $env app/build/host/aerial_host "$t" "$OUT/$name" >"$OUT/$name.log" 2>&1 && ! grep -q '^ *FAIL' "$OUT/$name.log"; then
         echo "ok    $name"
     else
         echo "FAIL  $name"

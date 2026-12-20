@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* ETHER's air: the Wi-Fi receiver on one channel, taking every frame (bad ones too), and the MAC's counters; each
+/* AERIAL's air: the Wi-Fi receiver on one channel, taking every frame (bad ones too), and the MAC's counters; each
  * main-loop frame closes a window of readings (as the probe's, probe/app.c), sends it to the computer
- * (tools/ether_log.py) and turns five of them into the matrix's sources, 0..1 each:
+ * (tools/aerial_log.py) and turns five of them into the matrix's sources, 0..1 each:
  *
  *   TRAFFIC  frames a second
  *   SIGNAL   the busiest transmitter's signal (usually the router), dBm; held while it is silent
@@ -295,7 +295,7 @@ static void air_window(uint32_t now, int32_t range_param)
     send_frame(now);
 }
 
-/* the window to the computer, as the probe's WIFI frames (tools/ether_log.py reads both): F0 7D 45 54 01, mode 1,
+/* the window to the computer, as the probe's WIFI frames (tools/aerial_log.py reads both): F0 7D 45 54 01, mode 1,
  * channel + 1 (2 x 7), marker (2 x 7), dt ms (2 x 7), time ms (4 x 7), 12 readings each a flags byte and 5 x 7 bits, F7 */
 static uint32_t sx_sent, sx_dropped;
 static uint8_t *put7(uint8_t *p, uint32_t v, uint32_t n)

@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* ETHER probe: a measuring firmware for the FM-1's radio. It shows, logs over USB and makes audible the raw numbers
+/* AERIAL probe: a measuring firmware for the FM-1's radio. It shows, logs over USB and makes audible the raw numbers
  * the Bluetooth and Wi-Fi receivers and the keys' converter give, to find which of them move with a hand, a phone, a
- * microwave oven or a running appliance near the FM-1: the ground the ETHER drone synth will be built on. */
+ * microwave oven or a running appliance near the FM-1: the ground the AERIAL drone synth will be built on. */
 #pragma once
 #include <stdint.h>
 #include "plat.h"
 
-#define APP_NAME "ETHER PROBE"
+#define APP_NAME "AERIAL PROBE"
 #define APP_SPLASH_RGB RGB(120, 200, 255)
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 

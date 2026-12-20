@@ -1,4 +1,4 @@
-# ETHER: the landing page first; ARP there throws everything (OSC, p8, changes too); SELECT goes on to MOD MATRIX
+# AERIAL: the landing page first; ARP there throws everything (OSC, p8, changes too); SELECT goes on to MOD MATRIX
 wait 2000
 expect page 0
 shot home1.png

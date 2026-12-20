@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* ETHER (see app.h): the pages, the controls, the patch kept, the clock, and the air (air.c) handed to the sound
+/* AERIAL (see app.h): the pages, the controls, the patch kept, the clock, and the air (air.c) handed to the sound
  * (synth/).
  *
- *   SELECT          the page: ETHER (the landing page, a landscape of the sound), MOD MATRIX, STEP, VOICE, FILTER,
+ *   SELECT          the page: AERIAL (the landing page, a landscape of the sound), MOD MATRIX, STEP, VOICE, FILTER,
  *                   ENVELOPE, DELAY, REVERB, AIR
  *   K1-K4           the page's top row; SEL held + K1-K4 its second row
  *   ALGORITHM       MOD MATRIX: the slot (1-8)
  *   PRESETS         the scale, on any page
- *   ARP             throw the dice: on ETHER and MOD MATRIX everything (every slot: source, destination, amount, smoothing, slot 1
+ *   ARP             throw the dice: on AERIAL and MOD MATRIX everything (every slot: source, destination, amount, smoothing, slot 1
  *                   always to PITCH; and every page's values), on another page its values within musical bounds; SEL
  *                   held + ARP: the last throw undone
  *   keys            the root: the scale's tonic and its lowest note (in STEP mode a key also starts the envelope)
@@ -16,7 +16,7 @@
  *   SAVE            keep the patch (it loads at power-on); SAVE held + a key: the patch kept as that key's preset (27)
  *   SEL + a key     load that key's preset: the sound, the matrix and the scale (the root, the tempo and the channel
  *                   stay as they are); SEL held + ARP takes it back
- *   REC             a marker in the computer's log (tools/ether_log.py)
+ *   REC             a marker in the computer's log (tools/aerial_log.py)
  *   EDIT            the connections page, and back: Bluetooth MIDI devices (SELECT the cursor, SAVE connects or lets
  *                   go), the USB port's role (SAVE: DEVICE or HOST), the MIDI channel the notes are heard on (K1)
  *   MIDI in         a note sets the root (USB, TRS, Bluetooth); clock, Start, Continue and Stop are followed
@@ -50,7 +50,7 @@ enum { VIEW_TERRAIN, VIEW_RIDGES, VIEW_RINGS, VIEW_MOSAIC, VIEW_N };   /* the la
 static const char *const VIEW_NAME[VIEW_N] = {"TERRAIN", "RIDGES", "RINGS", "MOSAIC"};
 static uint8_t home_view;                /* (kept with SAVE, beside the channel)  */
 enum { PAL_N = 6 };                      /* the landing page's palettes */
-static const char *const PAL_NAME[PAL_N] = {"ETHER", "EMBER", "AURORA", "DUSK", "ICE", "MOSS"};
+static const char *const PAL_NAME[PAL_N] = {"AERIAL", "EMBER", "AURORA", "DUSK", "ICE", "MOSS"};
 static uint8_t home_pal;                 /* (kept with SAVE too) */
 static uint8_t boot_wait = 1;            /* the start: silent until the air is heard (boot_poll) */
 static uint8_t boot_dice;                /* no patch kept: the start throws one (boot_poll) */
@@ -61,7 +61,7 @@ typedef struct {
     uint32_t magic;
     uint8_t midi_ch;
     uint8_t view;                        /* the landing page's view (0 in a record from before the views: TERRAIN) */
-    uint8_t pal;                         /* .. its palette (0 in a record from before them: ETHER) */
+    uint8_t pal;                         /* .. its palette (0 in a record from before them: AERIAL) */
     uint8_t rsv[1];
 } settings_t;
 
@@ -148,7 +148,7 @@ void app_init(void)
     } else {
         boot_dice = 1;                   /* no patch kept: a throw at the start, once the air is heard */
 #ifdef PLAT_HOST
-        boot_dice = getenv("ETHER_BOOT_DICE") != 0;   /* (the simulator's scripts start from the default patch) */
+        boot_dice = getenv("AERIAL_BOOT_DICE") != 0;   /* (the simulator's scripts start from the default patch) */
 #endif
     }
     patch_check(&patch);
@@ -401,7 +401,7 @@ void app_tick(void)
 
 /* -------------------------------------------------------------------- pages --- */
 enum { PG_HOME, PG_MOD, PG_STEP, PG_VOICE, PG_FILTER, PG_ENV, PG_DELAY, PG_REVERB, PG_AIR, PG_N };
-static const char *const PAGE_NAME[PG_N] = {"ETHER", "MOD MATRIX", "STEP", "VOICE", "FILTER", "ENVELOPE", "DELAY",
+static const char *const PAGE_NAME[PG_N] = {"AERIAL", "MOD MATRIX", "STEP", "VOICE", "FILTER", "ENVELOPE", "DELAY",
                                             "REVERB", "AIR"};
 #define NONE -1
 static const int8_t PAGE_P[PG_N][8] = {   /* top row K1-K4, then SEL + K1-K4 */
@@ -1151,7 +1151,7 @@ static void draw_air(void)
 }
 
 /* ---------------------------------------------------------- the landing page --- */
-/* ETHER's first page: the sound as a landscape of points, seen from above at an angle (isometric), drifting away from
+/* AERIAL's first page: the sound as a landscape of points, seen from above at an angle (isometric), drifting away from
  * the viewer. The front row is now; every other frame a new one comes in and the older ones move back, so the field
  * is the last second or two. In a row (left to right):
  *   - each of the eight sources a hill at its own place, as high as the source is;
@@ -1225,7 +1225,7 @@ static void home_row(void)               /* a new row at the front, the others o
 /* the palettes: four colours each, from the field's low to its high (SEL + ALGORITHM on the landing page; ARP throws
  * one too) */
 static const uint8_t PALETTE[PAL_N][4][3] = {
-    {{70, 40, 140}, {40, 120, 230}, {110, 230, 255}, {255, 215, 150}},   /* ETHER: violet, blue, cyan, warm white */
+    {{70, 40, 140}, {40, 120, 230}, {110, 230, 255}, {255, 215, 150}},   /* AERIAL: violet, blue, cyan, warm white */
     {{90, 10, 10}, {220, 70, 20}, {255, 170, 40}, {255, 245, 200}},      /* EMBER: dark red, orange, yellow, white */
     {{10, 70, 80}, {20, 170, 110}, {150, 240, 140}, {210, 170, 255}},    /* AURORA: teal, green, light green, lilac */
     {{70, 20, 100}, {190, 50, 150}, {250, 130, 120}, {255, 210, 170}},   /* DUSK: purple, magenta, salmon, peach */
@@ -1357,7 +1357,7 @@ static void draw_home(uint32_t now)
         int32_t x = cv_text(8, 6, &FONT_B, ui.msg[0], C_WHITE);
         cv_text(x + 8, 6, &FONT_B, ui.msg[1], C_HI);
     } else {
-        cv_text(8, 6, &FONT_B, "ETHER", home_rgb(0.5f, 1.0f));   /* (the palette's light colour) */
+        cv_text(8, 6, &FONT_B, "AERIAL", home_rgb(0.5f, 1.0f));   /* (the palette's light colour) */
         t[0] = 0;
         note_text(synth_fired ? synth_note : rnote, n);
         text_cat(t, n);
@@ -1414,7 +1414,7 @@ void app_splash(void)
     }
 }
 
-#define SPLASH_MS 2500u                  /* the splash, from power-on (ETHER is silent meanwhile: boot_poll) */
+#define SPLASH_MS 2500u                  /* the splash, from power-on (AERIAL is silent meanwhile: boot_poll) */
 void app_boot(void)
 {
 #ifndef PLAT_HOST

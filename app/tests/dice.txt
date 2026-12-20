@@ -1,5 +1,5 @@
-# ETHER: the dice on MOD MATRIX, the undo, the VOICE page's OSC
-turn SELECT 1                    # (from ETHER, the landing page, to MOD MATRIX: as the pages ran before it)
+# AERIAL: the dice on MOD MATRIX, the undo, the VOICE page's OSC
+turn SELECT 1                    # (from AERIAL, the landing page, to MOD MATRIX: as the pages ran before it)
 wait 2500
 tap ARP
 wait 800

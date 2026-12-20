@@ -1,4 +1,4 @@
-# ETHER's start: silent until the air is heard (here at once: the simulator's radio), then a moment for the air's
+# AERIAL's start: silent until the air is heard (here at once: the simulator's radio), then a moment for the air's
 # ranges to settle, then the voice on and our bar from its start; the landing page says LISTENING... meanwhile
 wav boot.wav
 wait 50

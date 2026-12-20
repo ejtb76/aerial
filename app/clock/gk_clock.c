@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Presethead (FMLarynx's larynx_clock, Amenity's jungle_clock, GABBERKIX's gk_clock: the same loop) */
 /* Following MIDI clock: the tick's half (see gk_clock.h). Amenity's jungle_clock.c as FMLarynx has it
- * (larynx_clock.c), but for the names; "the break" below is the beat (ETHER's steps).
+ * (larynx_clock.c), but for the names; "the break" below is the beat (AERIAL's steps).
  *
  * Each pulse comes in with the time it was read (the 24 MHz timer). Those
  * times jitter: USB delivers in frames, a DAW may send its clock once per

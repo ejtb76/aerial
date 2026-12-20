@@ -1,5 +1,5 @@
-# ETHER: the DELAY and REVERB pages, the STEP page's second row (GAP)
-turn SELECT 1                    # (from ETHER, the landing page, to MOD MATRIX: as the pages ran before it)
+# AERIAL: the DELAY and REVERB pages, the STEP page's second row (GAP)
+turn SELECT 1                    # (from AERIAL, the landing page, to MOD MATRIX: as the pages ran before it)
 wav fx.wav
 wait 3000
 turn SELECT 5

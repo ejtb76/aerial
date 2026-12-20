@@ -1,8 +1,8 @@
-# ETHER probe's build settings (fm1-base's tools/build.py, through ./build.sh)
-name = "ETHER_PROBE"           # the probe (see README): ether_probe.fwsc
-id_prefix = "FM-1_8199"        # the probe's own identity: dev FM-1_819900 (within ETHER's 819)
-usb_manufacturer = "ETHER"
-usb_product = "ETHER PROBE FM-1"
+# AERIAL probe's build settings (fm1-base's tools/build.py, through ./build.sh)
+name = "AERIAL_PROBE"           # the probe (see README): aerial_probe.fwsc
+id_prefix = "FM-1_8199"        # the probe's own identity: dev FM-1_819900 (within AERIAL's 819)
+usb_manufacturer = "AERIAL"
+usb_product = "AERIAL PROBE FM-1"
 vendored = ["hw/"]             # hw/radio_probe.h: the probe's own register reads (an app's hardware code outside the BSP)
 ble = true                     # the radio: the own Bluetooth stack starts it
 ble_stack = "own"

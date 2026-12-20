@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* ETHER's sound (synth.h).
+/* AERIAL's sound (synth.h).
  *
  * The steps: the app calls synth_step on every DIV of the clock (ours, or a MIDI clock followed). A step plays with
  * the chance DENSITY gives it (the matrix may move it). A step that plays takes a note of SCALE (a scale, or a chord:

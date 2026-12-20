@@ -1,4 +1,4 @@
-# ETHER probe: each source's screen, the sweep, a marker (host simulator)
+# AERIAL probe: each source's screen, the sweep, a marker (host simulator)
 wait 3000
 shot bt.png
 turn K1 39

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* ETHER's dice (ARP): a parameter, the matrix, the octave thrown, within bounds that keep the result musical, and
+/* AERIAL's dice (ARP): a parameter, the matrix, the octave thrown, within bounds that keep the result musical, and
  * ambient by and large. In the sound's unit (not the app's) so the computer's tests can throw them too
  * (tests/dice_test.c: what the throws sound like, over hundreds of them). The random numbers are the caller's: dice(n)
  * is 0 .. n-1.

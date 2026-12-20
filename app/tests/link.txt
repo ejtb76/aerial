@@ -1,4 +1,4 @@
-# ETHER: MIDI out and the connections page. Ours sends its clock (110 BPM: 88 pulses in 2 s); EDIT opens the page and
+# AERIAL: MIDI out and the connections page. Ours sends its clock (110 BPM: 88 pulses in 2 s); EDIT opens the page and
 # goes back; K1 on the MIDI row sets the channel, and a note on another channel is not heard; what comes in from USB
 # goes on to Bluetooth (THRU); PLAY off and on sends Stop and Start
 wait 2000

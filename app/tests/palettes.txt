@@ -1,4 +1,4 @@
-# ETHER: the palettes. SEL held + ALGORITHM steps through ETHER, EMBER, AURORA, DUSK, ICE, MOSS and round; ALGORITHM
+# AERIAL: the palettes. SEL held + ALGORITHM steps through AERIAL, EMBER, AURORA, DUSK, ICE, MOSS and round; ALGORITHM
 # alone still the view
 wait 4000
 expect pal 0

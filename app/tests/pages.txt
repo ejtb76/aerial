@@ -1,5 +1,5 @@
-# ETHER: the pages (MOD MATRIX first), the default patch's sound, a root change (host simulator)
-turn SELECT 1                    # (from ETHER, the landing page, to MOD MATRIX: as the pages ran before it)
+# AERIAL: the pages (MOD MATRIX first), the default patch's sound, a root change (host simulator)
+turn SELECT 1                    # (from AERIAL, the landing page, to MOD MATRIX: as the pages ran before it)
 wav steps_host.wav
 wait 3000
 expect page 1

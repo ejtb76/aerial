@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
-# ETHER's release: built from source on GitHub by the shared FM-1 builder (zvenson/fm1-build), its packages signed
+# AERIAL's release: built from source on GitHub by the shared FM-1 builder (zvenson/fm1-build), its packages signed
 # with build provenance, so The Firmware Hub shows them as built from source. From fm1-base's template
-# (base/template/.github/workflows/release.yml, Charles Vestal), changed for ETHER (as GABBERKIX's, FMLarynx's and
+# (base/template/.github/workflows/release.yml, Charles Vestal), changed for AERIAL (as GABBERKIX's, FMLarynx's and
 # Amenity's):
 #   - the release stays a DRAFT: publish it by hand when the hub is ready for it (the Pages workflow runs then)
 #   - JieLi's Apache-2.0 licence beside the packages (fm1-base's LICENSING.md: packages carry three SDK files)
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ether-release-${{ github.ref }}
+  group: aerial-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -29,7 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TITLE: ETHER
+          TITLE: AERIAL
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" != refs/tags/* ]]; then exit 0; fi
@@ -58,7 +58,7 @@ jobs:
       tests-block: true
       build: |
         set -euo pipefail
-        pkg=ether
+        pkg=aerial
         # the builder checks out without submodules: fm1-base (base/) and its felucca-bsp (base/bsp/), at the
         # commits this one links
         git submodule update --init --recursive
@@ -100,7 +100,7 @@ jobs:
         cp base/LICENSES/Apache-2.0.txt build/release-assets/JieLi-SDK-Apache-2.0.txt
       test: |
         set -euo pipefail
-        pkg=ether
+        pkg=aerial
         [ -f "app/build/$pkg.fwsc" ]
         sh tests/run_tests.sh
       packages: build/release-assets/*

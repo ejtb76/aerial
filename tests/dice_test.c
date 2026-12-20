@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* What ETHER's dice sound like, over many throws: each throw as ARP on the landing page makes it (every parameter
+/* What AERIAL's dice sound like, over many throws: each throw as ARP on the landing page makes it (every parameter
  * that is thrown, the matrix, the octave), played for 4 s at a tempo with an air that wanders, measured:
  *   bright  the share of the output's energy above 3 kHz (a 2-pole high-pass): shrill when it is high
  *   notes   the notes played a second (the steps that played)

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* ETHER: a synth for the FM-1 that the air plays. The Wi-Fi receiver listens to one channel and counts what it hears
+/* AERIAL: a synth for the FM-1 that the air plays. The Wi-Fi receiver listens to one channel and counts what it hears
  * (traffic, the router's signal, energy that is not a frame, the channel's busy time, bad frames); those readings,
  * through a mod matrix of eight slots, choose the notes (in a scale, on a clock's steps: ours or a MIDI clock
  * followed) and move the filter, the noise, the crackle and the effects. The keys choose the root and the key. */
@@ -7,7 +7,7 @@
 #include <stdint.h>
 #include "plat.h"
 
-#define APP_NAME "ETHER"
+#define APP_NAME "AERIAL"
 #define APP_SPLASH_RGB RGB(120, 200, 255)
 #define APP_SPLASH                       /* the picture (assets/splash.png) and the version: app_splash, app.c */
 void app_splash(void);
@@ -25,7 +25,7 @@ void app_loop(void);
 int app_sysex(const uint8_t *p, uint32_t n);
 
 /* the store: the patch (OBJ_PATCH), the panel calibration (the platform's), Bluetooth's address (the radio is
- * Bluetooth's: ble_stack = "own"), the Wi-Fi record (ETHER never joins a network: MODE OFF). The patch and the Wi-Fi
+ * Bluetooth's: ble_stack = "own"), the Wi-Fi record (AERIAL never joins a network: MODE OFF). The patch and the Wi-Fi
  * record sit apart from GABBERKIX's presets (0xDA000) and settings (0xFC000) */
 enum { OBJ_PANEL, OBJ_BLE, OBJ_WIFI, OBJ_PATCH, OBJ_PRESETS_A, OBJ_PRESETS_B, OBJ_SETTINGS, OBJ_NOBJ };   /* (numbered for
                                          * good: only ever added). The 27 presets, one a key: keys 0..13 in A, 14..26 in

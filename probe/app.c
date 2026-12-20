@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* ETHER probe (see app.h). Three sources, one at a time, chosen with ALGORITHM:
+/* AERIAL probe (see app.h). Three sources, one at a time, chosen with ALGORITHM:
  *
  *   BT    the Bluetooth receiver, its scanner parked on one frequency (K1: 2402..2480 MHz, or 37/38/39 as the stack
  *         has them): the control block's RSSI words, RX_GAIN, ANL_OUT and the AGC block, read every millisecond, and
@@ -11,7 +11,7 @@
  *         (K1) and all of them, their mean and their span.
  *
  * Every frame (about 60 a second) each reading's window is closed: its mean (or its count a second), whether it moved,
- * into a history the graph draws, and to the computer as one SysEx frame (tools/ether_log.py writes them to CSV).
+ * into a history the graph draws, and to the computer as one SysEx frame (tools/aerial_log.py writes them to CSV).
  * SELECT picks the reading the graph shows and PLAY makes audible (a tone whose pitch follows it, over the range the
  * graph shows); ARP sweeps K1's range and draws the picked reading against frequency; REC puts a numbered marker in the
  * log ("hand on now"). A dot before a reading lights while it moves: that is the first thing to look at. */
