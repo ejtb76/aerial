@@ -52,7 +52,15 @@ from you. The front row is now; about ten times a second a new one comes in and 
 - **Colour:** by height, from deep violet through blue and cyan to warm white; far points are dimmer and smaller.
 
 Above the field: ETHER, the note playing, the tempo and a dot for every step that plays. Below it: the key, and
-ARP=RANDOMIZE as a reminder. ARP
+ARP=RANDOMIZE as a reminder.
+
+ALGORITHM chooses how the field is drawn, ARP throws one too, and SAVE keeps the choice:
+
+- **TERRAIN:** the isometric landscape of points.
+- **RIDGES:** each row a line across, seen from the front; the newest at the bottom, the older ones higher up and
+  behind it.
+- **RINGS:** each row a ring around the middle, the newest the innermost, the older ones spreading out like waves.
+- **MOSAIC:** the field from above, a coloured tile for each point, time running down the screen. ARP
 throws everything (as on MOD MATRIX), PRESETS changes the scale, the keys and presets work as everywhere, and SELECT
 goes on to MOD MATRIX and the other pages.
 
@@ -166,7 +174,7 @@ On every page a white tick on a parameter's bar shows where the matrix has moved
 | --- | --- |
 | **SELECT** | The page: ETHER (the landing page), MOD MATRIX, STEP, VOICE, FILTER, ENVELOPE, DELAY, REVERB, AIR |
 | **K1-K4** | The page's top row; **SEL** held + K1-K4: its second row |
-| **ALGORITHM** | On MOD MATRIX: the slot (1-8). K1 sets its source, K2 its destination, K3 its amount, K4 its smoothing |
+| **ALGORITHM** | On ETHER: the view (TERRAIN, RIDGES, RINGS, MOSAIC). On MOD MATRIX: the slot (1-8). K1 sets its source, K2 its destination, K3 its amount, K4 its smoothing |
 | **PRESETS** | The scale, on any page; MOD MATRIX shows the key (root and scale) under the slots |
 | **ARP** | Throw the dice on the page shown (below); **SEL** held + ARP: the last throw undone |
 | **Keys** | The root (lit). In STEP mode a key also starts the envelope |
@@ -207,18 +215,26 @@ SAVE is held, the keys that hold a preset light dim and the one loaded or saved 
 no root. SAVE acts on release, so a SAVE that took a key keeps nothing else. The presets are kept in the FM-1's
 flash (offsets 0xD4000 and 0xD2000) and survive a restart and an update of ETHER.
 
-**The dice (ARP):**
+**The dice (ARP):** ambient by and large, by measuring hundreds of throws (tests/dice_test.c): what made a throw
+shrill was above all the filter's type, then a high ENV>CUT, a high cutoff, the matrix opening the filter, high notes,
+and the RING, FM and SYNC oscillators. So the dice keep the filter a low-pass four times in five (never a high-pass),
+the cutoff, ENV>CUT and the matrix's pulls on the filter moderate, and the warmer oscillators likelier; envelopes are
+longer, with a drone beneath, and the space larger and darker. Measured: shrill throws went from 43 % to a few.
 
-- **On ETHER and MOD MATRIX:** everything: every slot again, and every page's values (as below). Slot 1 always goes to PITCH,
-  so a melody stays. Each other slot is on four
-  times in five, with a destination none of the others has. Amounts are 25 to 90; GAP gets 15 to 40.
+- **On ETHER and MOD MATRIX:** everything: every slot again, every page's values (as below), the keys' octave and the
+  landing page's view. Slot 1 always goes to PITCH, so a melody stays. Each other slot is on four times in five, with
+  a destination none of the others has. Amounts are 25 to 90; GAP gets 15 to 40, CUTOFF 15 to 50, RESO 10 to 40, and
+  DIV 15 to 40 up or down.
 - **Signs:** one amount in four is negative. VOLUME's always is, so it dips; PITCH's, DENSITY's and GAP's never are,
   so the melody never falls quiet.
+- **The octave:** the register where the root (the key played last) lands on C2 to D3 is likeliest; a little lower or
+  higher sometimes, never lost in the deep or shrill.
+- **The steps by the tempo:** DIV is thrown so that 1.5 to 5 steps a second are likeliest: a fast tempo gets a slower
+  division rather than a flurry. Measured at 90, 110 and 150 BPM alike: about 2 notes a second.
 - **Smoothing:** 0 to 80, and PITCH's 0 to 30, so the notes follow their source.
-- **On any other page:** that page's values within musical bounds. TEMPO, SCALE, VOLUME, the effects' LEVELs, the
-  channel and RANGE stay as they are; GAP goes no higher than 30, SLIDE no higher than 30 %, DETUNE no higher than
-  35 (about 7 cents: width without a sour beat).
-- **SEL + ARP:** takes the last throw back.
+- **On any other page:** that page's values within the same bounds. TEMPO, SCALE, VOLUME, the effects' LEVELs, the
+  channel and RANGE stay as they are.
+- **SEL + ARP:** takes the last throw back (the octave too).
 
 The header shows the note playing, the tempo (or EXT and the tempo followed, or STOP), and a dot that lights on every
 step that plays. The AIR page shows each source's reading and the audio's share of the CPU. The bottom of every page

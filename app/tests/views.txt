@@ -1,0 +1,31 @@
+# ETHER: the landing page's views. ALGORITHM steps through TERRAIN, RIDGES, RINGS, MOSAIC and round; ARP throws one
+# with the rest (and the keys' octave), SEL + ARP takes both back
+wait 5000
+expect view 0
+shot view0.png
+turn ALGO 1
+wait 2500
+expect view 1
+shot view1.png
+turn ALGO 1
+wait 2500
+expect view 2
+shot view2.png
+turn ALGO 1
+wait 2500
+expect view 3
+shot view3.png
+turn ALGO 1
+wait 300
+expect view 0
+expect octave 0
+tap ARP
+wait 300
+tap ARP
+wait 300
+tap ARP
+wait 300
+press SEL
+tap ARP
+release SEL
+wait 300

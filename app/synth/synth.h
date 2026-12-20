@@ -48,7 +48,13 @@ extern const char *const DST_NAME[D_N];
 extern const uint8_t DIV_PULSES[];       /* P_DIV's pulses a step (24 a quarter note) */
 
 #define P_N_V5 (P_N - 1)                 /* the parameters a version 5 patch has (before ORDER) */
-void synth_defaults(patch_t *pt);        /* a new patch: the parameters' defaults and a matrix that moves */
+void synth_defaults(patch_t *pt);
+/* the dice (dice.c): dice(n) gives 0 .. n-1. A parameter within its bounds (1 thrown, 0 never thrown: the tempo,
+ * the scale, the levels ...), the matrix's eight slots, the keys' octave (-2 .. +2) */
+typedef uint32_t (*synth_dice_fn)(uint32_t n);
+int synth_dice_param(patch_t *pt, int p, synth_dice_fn dice);
+void synth_dice_matrix(patch_t *pt, synth_dice_fn dice);
+int synth_dice_octave(int note, synth_dice_fn dice);   /* note: the root at octave 0 */        /* a new patch: the parameters' defaults and a matrix that moves */
 void synth_init(void);
 /* audio interrupt: n stereo frames (24-bit, as the platform's), gain the MASTER's (0..1). May be called for parts of
  * a block: the app renders up to a clock step, calls synth_step, renders on */

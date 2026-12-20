@@ -46,12 +46,16 @@ static int8_t octave;                    /* -2 .. +2 */
 static uint8_t root_key = 4;             /* the key the root came from (lit): A (A2) */
 static uint8_t dirty;                    /* changed since SAVE: SAVE is lit */
 static volatile uint8_t midi_ch;         /* the notes heard: 0 every channel, 1..16 that one (kept with SAVE) */
+enum { VIEW_TERRAIN, VIEW_RIDGES, VIEW_RINGS, VIEW_MOSAIC, VIEW_N };   /* the landing page's views */
+static const char *const VIEW_NAME[VIEW_N] = {"TERRAIN", "RIDGES", "RINGS", "MOSAIC"};
+static uint8_t home_view;                /* (kept with SAVE, beside the channel)  */
 /* the settings beside the patch: the MIDI channel the notes are heard on */
 #define SETTINGS_MAGIC 0x45545331u       /* "ETS1" */
 typedef struct {
     uint32_t magic;
     uint8_t midi_ch;
-    uint8_t rsv[3];
+    uint8_t view;                        /* the landing page's view (0 in a record from before the views: TERRAIN) */
+    uint8_t rsv[2];
 } settings_t;
 
 /* the presets: one a key (27), in two store objects (one holds 3840 bytes at most): keys 0..13, 14..26 */
@@ -151,7 +155,10 @@ void app_init(void)
     {                                    /* the MIDI channel */
         settings_t st;
         if (plat_store_load(OBJ_SETTINGS, &st, sizeof st) == (int)sizeof st && st.magic == SETTINGS_MAGIC)
+        {
             midi_ch = (uint8_t)(st.midi_ch > 16u ? 0u : st.midi_ch);
+            home_view = (uint8_t)(st.view < VIEW_N ? st.view : 0u);
+        }
     }
     synth_init();
     synth_root = root_of(root_key);
@@ -591,6 +598,7 @@ static void turn_slot(uint32_t k, int32_t e)
 
 /* ---- the dice (ARP), as GABBERKIX's: a throw on the page shown, SEL + ARP takes the last one back */
 static patch_t undo;
+static int8_t undo_octave;
 static uint8_t has_undo;
 static uint32_t dice_s;
 static uint32_t dice(uint32_t n)         /* 0 .. n-1 */
@@ -602,70 +610,24 @@ static uint32_t dice(uint32_t n)         /* 0 .. n-1 */
     dice_s ^= dice_s << 5;
     return n ? dice_s % n : 0u;
 }
-static int32_t dice_in(int32_t lo, int32_t hi) { return lo + (int32_t)dice((uint32_t)(hi - lo + 1)); }
-
-/* each parameter's throw: lo .. hi; {0, 0}: never thrown (the tempo, the scale, the levels, the channel, ...) */
-static const int16_t DICE[P_N][2] = {
-    [P_DIV] = {1, 7}, [P_DENSITY] = {25, 100}, [P_SPAN] = {1, 3}, [P_ORDER] = {0, 3}, [P_BURST] = {0, 70}, [P_GAP] = {0, 30},
-    [P_SLIDE] = {0, 30},
-    [P_OSC] = {0, 8}, [P_WAVE] = {0, 100}, [P_DETUNE] = {0, 35}, [P_INTERVAL] = {0, 4}, [P_SUB] = {0, 80},
-    [P_NOISE] = {0, 40}, [P_CRUSH] = {0, 50},
-    [P_CUTOFF] = {40, 110}, [P_RESO] = {0, 85}, [P_FTYPE] = {0, 2}, [P_DRIVE] = {0, 70}, [P_ENVCUT] = {-40, 80},
-    [P_EMODE] = {0, 1}, [P_ATTACK] = {0, 60}, [P_DECAY] = {20, 90}, [P_FLOOR] = {0, 50},
-    [P_DTIME] = {0, 11}, [P_DFB] = {10, 80}, [P_DTHROW] = {0, 60}, [P_DSEND] = {0, 30},
-    [P_RSIZE] = {20, 100}, [P_RDAMP] = {0, 90}, [P_RTHROW] = {0, 60}, [P_RSEND] = {0, 40},
-    [P_LFORATE] = {0, 100}, [P_CRACKLE] = {0, 80}, [P_CRKDECAY] = {0, 100}, [P_CRKSYNC] = {0, 2},
-};
-
-/* the matrix: every slot again. Slot 1 always to PITCH (a melody stays), the others on, four in five, each to a
- * destination none of the others has; amounts 25 .. 90 (GAP 15 .. 40), one in four negative (VOLUME always: it
- * dips; PITCH, DENSITY and GAP never), smoothing 0 .. 80 (PITCH's 0 .. 30, so the notes follow) */
-static void dice_matrix(void)
-{
-    uint8_t free[D_N];
-    uint32_t nfree = 0, i;
-    for (i = 0; i < D_N; i++)
-        if (i != D_PITCH)
-            free[nfree++] = (uint8_t)i;
-    for (i = 0; i < NSLOT; i++) {
-        int16_t *sl = patch.slot[i];
-        int32_t d, amt;
-        if (i > 0 && dice(5) == 0u) {
-            sl[SL_SRC] = 0;
-            continue;
-        }
-        sl[SL_SRC] = (int16_t)(1 + dice(SRC_N));
-        if (i == 0) {
-            d = D_PITCH;
-        } else {
-            uint32_t k = dice(nfree);
-            d = free[k];
-            free[k] = free[--nfree];
-        }
-        amt = d == D_GAP ? dice_in(15, 40) : dice_in(25, 90);   /* (gaps: a few, never a silence) */
-        if (d == D_VOLUME || (d != D_PITCH && d != D_DENSITY && d != D_GAP && dice(4) == 0u))
-            amt = -amt;                  /* (DENSITY and GAP only up: the melody never falls quiet) */
-        sl[SL_DST] = (int16_t)d;
-        sl[SL_AMT] = (int16_t)amt;
-        sl[SL_SMOOTH] = (int16_t)(d == D_PITCH ? dice_in(0, 30) : dice_in(0, 80));
-    }
-}
 static void dice_values(uint32_t page)   /* a page's values, each within its DICE bounds */
 {
     uint32_t k;
-    for (k = 0; k < 8u; k++) {
-        int32_t p = PAGE_P[page][k];
-        if (p != NONE && (DICE[p][0] || DICE[p][1]))
-            patch.p[p] = (int16_t)dice_in(DICE[p][0], DICE[p][1]);
-    }
+    for (k = 0; k < 8u; k++)
+        if (PAGE_P[page][k] != NONE)
+            (void)synth_dice_param(&patch, PAGE_P[page][k], dice);
 }
 static void dice_page(uint32_t page)     /* MOD MATRIX: everything; another page: its own */
 {
     uint32_t pg;
     undo = patch;
+    undo_octave = octave;
     has_undo = 1;
     if (page == PG_MOD || page == PG_HOME) {
-        dice_matrix();
+        synth_dice_matrix(&patch, dice);
+        octave = (int8_t)synth_dice_octave(41 + (int)root_key, dice);   /* (the keys' octave too: lower likelier) */
+        home_view = (uint8_t)dice(VIEW_N);   /* (and the landing page's view) */
+        synth_root = root_of(root_key);
         for (pg = 0; pg < PG_N; pg++)
             if (pg != PG_MOD && pg != PG_HOME)
                 dice_values(pg);
@@ -686,7 +648,7 @@ static void save_patch(void)
     keep.root_key = root_key;
     keep.pt = patch;
     if (plat_store_save(OBJ_PATCH, &keep, sizeof keep) == 0) {
-        settings_t st = {SETTINGS_MAGIC, midi_ch, {0, 0, 0}};
+        settings_t st = {SETTINGS_MAGIC, midi_ch, home_view, {0, 0}};
         (void)plat_store_save(OBJ_SETTINGS, &st, sizeof st);   /* (the MIDI channel, with it) */
         dirty = 0;
         app_say("SAVED", "");
@@ -723,6 +685,7 @@ static void preset_key(uint32_t k, int save)
     {
         int16_t tempo = patch.p[P_TEMPO], ch = patch.p[P_CHANNEL];
         undo = patch;                    /* (SEL + ARP takes it back) */
+        undo_octave = octave;
         has_undo = 1;
         patch = h->p[k % PRESET_HALF];
         patch.p[P_TEMPO] = tempo;
@@ -898,7 +861,11 @@ static void input(void)
     }
     if ((e = plat_enc(EN_PRESET)) != 0)  /* PRESETS, on any page: the scale */
         turn_param(P_SCALE, e > 0 ? 1 : -1);
-    if ((e = plat_enc(EN_ALGO)) != 0 && ui.page == PG_MOD) {
+    if ((e = plat_enc(EN_ALGO)) != 0 && ui.page == PG_HOME && !ui.link) {   /* the landing page: its view */
+        home_view = (uint8_t)((home_view + (e > 0 ? 1u : VIEW_N - 1u)) % VIEW_N);
+        dirty = 1;
+        app_say("VIEW", VIEW_NAME[home_view]);
+    } else if (e != 0 && ui.page == PG_MOD) {
         char t[4];
         ui.slot = (uint8_t)((ui.slot + (e > 0 ? 1u : NSLOT - 1u)) % NSLOT);
         t[0] = (char)('1' + ui.slot), t[1] = 0;
@@ -950,6 +917,8 @@ static void input(void)
         if (sel) {
             if (has_undo) {
                 patch = undo;
+                octave = undo_octave;
+                synth_root = root_of(root_key);
                 has_undo = 0;
                 dirty = 1;
                 app_say("UNDO", "");
@@ -1256,6 +1225,75 @@ static void home_points(int32_t y0, int32_t hgt)
     }
 }
 
+/* the other views of the same field (ALGORITHM on the landing page; ARP throws one too: home_view, at the top) */
+
+/* RIDGES: each row a line across, seen from the front: the newest at the bottom, the older ones higher up and behind,
+ * each newer one hiding what lies behind it (the ground under its line filled black) */
+static void home_ridges(int32_t y0, int32_t hgt)
+{
+    uint32_t r, c;
+    for (r = HD - home_rows; r < HD; r++) {   /* back (the top) to front: the near ridges over the far */
+        float near = (float)r / (float)(HD - 1u);
+        int32_t base = 64 + (int32_t)r * 6, px = 0, py = 0;
+        for (c = 0; c < HW; c++) {
+            float h = home_h[r][c];
+            int32_t x = 10 + (int32_t)c * 220 / (int32_t)(HW - 1u), y = base - (int32_t)(h * 44.0f) - y0;
+            if (c) {                     /* the ground under the segment, then the line */
+                int32_t xx, bot = base + 10 - y0;
+                for (xx = px; xx < x; xx++) {
+                    int32_t yy = py + (y - py) * (xx - px) / (x - px);
+                    if (bot > yy)
+                        cv_rect(xx, yy + 1, 1, bot - yy, C_BLACK);
+                }
+                cv_line(px, py, x, y, home_rgb(0.5f * (h + home_h[r][c - 1u]), near));
+            }
+            px = x, py = y;
+        }
+    }
+    (void)hgt;
+}
+
+/* RINGS: each row a ring around the middle, the newest the innermost, the older ones further out, as waves on water;
+ * the field's height lifts a point outward */
+static void home_rings(int32_t y0, int32_t hgt)
+{
+    uint32_t r, c;
+    for (r = HD - home_rows; r < HD; r++) {
+        float age = (float)(HD - 1u - r) / (float)(HD - 1u), near = 1.0f - age;   /* (the newest the brightest) */
+        int32_t sz = 1 + (int32_t)(near * 2.2f);
+        for (c = 0; c < HW; c++) {
+            float h = home_h[r][c], a = 6.2831853f * (float)c / (float)HW, rad = 18.0f + age * 78.0f + h * 26.0f;
+            int32_t x = 120 + (int32_t)(rad * fm_cosf(a)), y = 116 + (int32_t)(rad * 0.82f * fm_sinf(a)) - y0;
+            if (y < -3 || y >= hgt + 3)
+                continue;
+            cv_rect(x - sz / 2, y - sz / 2, sz, sz, home_rgb(h, near));
+        }
+    }
+}
+
+/* MOSAIC: the field from above, a tile a point, coloured by its height: time running down (the newest at the bottom) */
+static void home_mosaic(int32_t y0, int32_t hgt)
+{
+    uint32_t r, c;
+    for (r = HD - home_rows; r < HD; r++)
+        for (c = 0; c < HW; c++) {
+            int32_t x = 4 + (int32_t)c * 8, y = 30 + (int32_t)r * 7 - y0;
+            if (y < -7 || y >= hgt)
+                continue;
+            cv_rect(x, y, 7, 6, home_rgb(home_h[r][c], 0.5f + 0.5f * (float)r / (float)(HD - 1u)));
+        }
+}
+
+static void home_view_draw(int32_t y0, int32_t hgt)
+{
+    switch (home_view) {
+    case VIEW_RIDGES: home_ridges(y0, hgt); break;
+    case VIEW_RINGS: home_rings(y0, hgt); break;
+    case VIEW_MOSAIC: home_mosaic(y0, hgt); break;
+    default: home_points(y0, hgt); break;
+    }
+}
+
 static void draw_home(uint32_t now)
 {
     static uint32_t frames, lit_until, fired_seen;
@@ -1271,7 +1309,7 @@ static void draw_home(uint32_t now)
     synth_peak = 0.0f;                   /* (the meter's, read elsewhere: kept from piling up) */
     /* the top half: the name, the note and the tempo, the field's back */
     cv_begin(240, 120, C_BLACK);
-    home_points(0, 120);
+    home_view_draw(0, 120);
     if (now < ui.msg_until) {
         int32_t x = cv_text(8, 6, &FONT_B, ui.msg[0], C_WHITE);
         cv_text(x + 8, 6, &FONT_B, ui.msg[1], C_HI);
@@ -1295,7 +1333,7 @@ static void draw_home(uint32_t now)
     cv_blit(0, 0);
     /* the bottom half: the field's front, the key */
     cv_begin(240, 120, C_BLACK);
-    home_points(120, 120);
+    home_view_draw(120, 120);
     t[0] = 0;
     text_cat(t, PC[(rnote % 12 + 12) % 12]);
     text_cat(t, " ");
@@ -1368,6 +1406,10 @@ int app_expect(const char *what, int *got)
         *got = (int)pulses;
     else if (!strcmp(what, "ext"))
         *got = clock_ext;
+    else if (!strcmp(what, "view"))
+        *got = home_view;
+    else if (!strcmp(what, "octave"))
+        *got = octave;
     else if (!strcmp(what, "link"))
         *got = ui.link;
     else if (!strcmp(what, "midi_ch"))
