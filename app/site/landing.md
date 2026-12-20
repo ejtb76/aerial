@@ -5,10 +5,12 @@ counts what it hears: traffic, the router's signal, radio energy that is not a f
 frames. Through a mod matrix of eight slots those readings choose the notes, in a scale or a chord and on the steps of
 a clock, and move the filter, the noise, the crackle, the gaps and the effects. Press a key for the root; ETHER plays.
 
-![ETHER's landing page: the sound as a landscape of points, drifting away](img/screen.png "ETHER on the FM-1's screen")
+![ETHER: the name in rings of dots, spreading out like waves](img/splash.png "ETHER")
 
 This is version {{VERSION}}. You install it at your own risk, and the installer can put M-VAVE's own firmware back.
 ETHER only listens to Wi-Fi: it never joins a network and sends nothing over the air.
+
+![ETHER's landing page: the sound as a landscape of points, drifting away](img/screen.png "ETHER on the FM-1's screen")
 
 - [Try it in the browser](emu/). It runs the same code as the FM-1, with a made-up air instead of the real one.
 - [Install](install/) it from Chrome or Edge, with the FM-1 connected by USB.

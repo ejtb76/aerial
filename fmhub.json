@@ -5,7 +5,7 @@
     "synth"
   ],
   "play": "https://ejtb76.github.io/ether/emu/",
-  "image": "app/site/img/screen.png",
+  "image": "assets/splash.png",
   "color": "#78C8FF",
   "sounds": "none – all synthesised"
 }
