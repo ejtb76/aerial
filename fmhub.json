@@ -7,5 +7,6 @@
   "play": "https://ejtb76.github.io/aerial/emu/",
   "image": "assets/splash.png",
   "color": "#78C8FF",
-  "sounds": "none – all synthesised"
+  "sounds": "none – all synthesised",
+  "verify": "hub-dc5bff69"
 }
