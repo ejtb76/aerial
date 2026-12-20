@@ -8,7 +8,7 @@ playing.
 
 - **Install:** [ejtb76.github.io/aerial](https://ejtb76.github.io/aerial/) (Chrome or Edge, FM-1 on USB); or with
   Python, see [Installing](#installing)
-- **Identity:** `FM-1_819XXYYZZ` (0.2.0 is `FM-1_819000200`)
+- **Identity:** `FM-1_819XXYYZZ` (0.3.0 is `FM-1_819000300`)
 - **Licence:** GPL-3.0-only (see [LICENSE](LICENSE)). Every sound is synthesized.
 - **Built on:** [fm1-base](https://github.com/charlesvestal/fm1-base) and felucca-bsp, from Felucca by Leo Kuroshita
   (Hügelton Instruments), with fm1-base's own Bluetooth and Wi-Fi stacks from Optimist by Henri David. Its installer
@@ -345,7 +345,7 @@ It installs like GABBERKIX does, and the same installer puts any other firmware 
 
 ## The splash
 
-At power-on the FM-1 shows AERIAL's picture (`assets/splash.png`, 240 × 240, scaled from `assets/ether_screen.png`) and
+At power-on the FM-1 shows AERIAL's picture (`assets/splash.png`, 240 × 240, scaled from `assets/aerial.png`) and
 the version, for 2.5 seconds, while AERIAL starts silent and listens. To change it: a new 240 × 240 PNG there, then
 `python -I tools/make_splash.py assets/splash.png app/splash.inc` (64 colours, a byte a pixel: 57.6 KB of flash; 16
 colours lost the picture's cream glow).

@@ -4,7 +4,7 @@ index a pixel: one C header (app/splash.inc, read by app.c's app_splash), 57,600
 picture is fine dots over a soft glow: 16 colours (GABBERKIX's and Amenity's, two pixels a byte) lost the cream glow
 and the name in grey, 64 look as the picture does on the FM-1's screen (measured side by side, RGB565).
 usage: python -I tools/make_splash.py assets/splash.png app/splash.inc
-       (assets/splash.png: assets/ether_screen.png scaled to 240x240, Lanczos)"""
+       (assets/splash.png: assets/aerial.png scaled to 240x240, Lanczos)"""
 import sys
 from PIL import Image
 
