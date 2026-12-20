@@ -8,7 +8,7 @@ playing.
 
 - **Install:** [ejtb76.github.io/ether](https://ejtb76.github.io/ether/) (Chrome or Edge, FM-1 on USB); or with
   Python, see [Installing](#installing)
-- **Identity:** `FM-1_819XXYYZZ` (0.1.0 is `FM-1_819000100`)
+- **Identity:** `FM-1_819XXYYZZ` (0.2.0 is `FM-1_819000200`)
 - **Licence:** GPL-3.0-only (see [LICENSE](LICENSE)). Every sound is synthesized.
 - **Built on:** [fm1-base](https://github.com/charlesvestal/fm1-base) and felucca-bsp, from Felucca by Leo Kuroshita
   (Hügelton Instruments), with fm1-base's own Bluetooth and Wi-Fi stacks from Optimist by Henri David. Its installer
