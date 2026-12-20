@@ -198,6 +198,7 @@ static struct {
     float fm_g[2], fm_a[2], fs1[2][2], fs2[2][2];   /* FORMANT: its two band-passes' g, their 1 / (1 + g (g + k)), state */
     uint32_t kp_w, kp_exc;               /* PLUCK: the string's write place, samples of excitation left */
     uint32_t arp_i;                      /* ORDER: the arpeggio's steps played */
+    float dec_s;                         /* the envelope's DECAY now, seconds (a burst's length follows it) */
     float kp_lp, kp_len, kp_damp;        /* .. its loop's low-pass, its length (samples), its damping */
     uint32_t crush_len;                  /* .. and how many frames it holds */
     int init;
@@ -424,8 +425,9 @@ AI void take_step(const patch_t *pt)
     v.rthrow = rnd01() < v.rthrow_p;
     synth_dthrows += v.dthrow;
     synth_rthrows += v.rthrow;
-    if (rnd01() < v.burst_amt) {         /* a noise burst: louder with BURST, 20 .. 120 ms, a little different each */
-        float len = 0.02f + 0.1f * rnd01();
+    if (rnd01() < v.burst_amt) {         /* a noise burst: louder with BURST, 20 .. 120 ms, a little different each;
+                                          * shorter with a short DECAY (a fifth at most): ticks, with a short envelope */
+        float len = (0.02f + 0.1f * rnd01()) * fm_clampf(v.dec_s / 0.4f, 0.2f, 1.0f);
         v.burst = 0.3f + 0.7f * v.burst_amt;
         v.burst_dec = fm_expf(-6.9f / (len * SR));
     }
@@ -499,6 +501,7 @@ void synth_render(int32_t *lr, uint32_t n, float gain)
             {
                 float att = ms_of(pt->p[P_ATTACK], 2.0f, 2500.0f) * fm_exp2f(mod[D_ATTACK] * 4.0f) / 1000.0f;
                 float dec = ms_of(pt->p[P_DECAY], 10.0f, 1000.0f) * fm_exp2f(mod[D_DECAY] * 4.0f) / 1000.0f;
+                v.dec_s = dec;
                 float floor = pt->p[P_EMODE] == 1 ? (float)pt->p[P_FLOOR] / 100.0f : 1.0f;
                 if (trig_seen != trig_req) {
                     trig_seen = trig_req;

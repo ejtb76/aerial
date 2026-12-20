@@ -235,6 +235,13 @@ and the RING, FM and SYNC oscillators. So the dice keep the filter a low-pass fo
 the cutoff, ENV>CUT and the matrix's pulls on the filter moderate, and the warmer oscillators likelier; envelopes are
 longer, with a drone beneath, and the space larger and darker. Measured: shrill throws went from 43 % to a few.
 
+That took the rhythmic noise ticks away too, which suit what AERIAL does, so each throw has a character: **TONAL**
+(two in three), as above, or **RADIO** (one in three): many short noise bursts (a burst is shorter with a short DECAY),
+a ticking envelope over a soft floor, noise in the voice, a band-pass likelier, some resonance and crush, the crackle on
+its grid, and the matrix's first slots on the bursts, the crackle, the crusher, the noise, the gaps and the filter; its
+VOLUME thrown high so it is as loud at its peaks as a TONAL throw. Measured: TONAL about 1 tick a second, RADIO about 3
+to 4.
+
 - **On AERIAL and MOD MATRIX:** everything: every slot again, every page's values (as below), the keys' octave and the
   landing page's view and palette. Slot 1 always goes to PITCH, so a melody stays. Each other slot is on four times in
   five, with a destination none of the others has. Amounts are 25 to 90; GAP gets 15 to 40, CUTOFF 15 to 50, RESO 10

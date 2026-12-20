@@ -643,6 +643,7 @@ static void dice_page(uint32_t page)     /* MOD MATRIX: everything; another page
     undo = patch;
     undo_octave = octave;
     has_undo = 1;
+    synth_dice_begin(dice);              /* (the throw's character: TONAL or RADIO) */
     if (page == PG_MOD || page == PG_HOME) {
         synth_dice_matrix(&patch, dice);
         octave = (int8_t)synth_dice_octave(41 + (int)root_key, dice);   /* (the keys' octave too: lower likelier) */

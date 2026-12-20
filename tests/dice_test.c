@@ -30,6 +30,7 @@ int main(int argc, char **argv)
     static patch_t pt;
     static int32_t buf[2 * 256];
     int throws = argc > 1 ? atoi(argv[1]) : 200, nb = argc > 2 ? argc - 2 : 2;
+    int want_ch = getenv("DICE_CHAR") ? atoi(getenv("DICE_CHAR")) : -1;   /* 0 TONAL, 1 RADIO, unset: as thrown */
     float bpms[8] = {110.0f, 150.0f};
     for (int i = 0; i < nb && argc > 2; i++)
         bpms[i] = (float)atof(argv[2 + i]);
@@ -37,15 +38,22 @@ int main(int argc, char **argv)
     for (int b = 0; b < nb; b++) {
         float *bright = malloc(sizeof(float) * throws), *notes = malloc(sizeof(float) * throws);
         float *pitch = malloc(sizeof(float) * throws), *lvl = malloc(sizeof(float) * throws);
+        float *ticks = malloc(sizeof(float) * throws), *pk = malloc(sizeof(float) * throws);
         float bpm = bpms[b], frames_per_pulse = 44100.0f * 60.0f / bpm / 24.0f;
         int shrill = 0, busy = 0;
         for (int t = 0; t < throws; t++) {
             int oct;
             uint32_t pulse_n = 0, f0;
             float acc = 0.0f, air[SRC_AIR], hx1 = 0, hx2 = 0, hy1 = 0, hy2 = 0;
-            double e_all = 0, e_hi = 0, psum = 0;
+            double e_all = 0, e_hi = 0, psum = 0, w_e = 0, avg = 0;
+            int w_n = 0, onsets = 0, armed = 1;
+            double peak = 0;
             long pn = 0;
             synth_defaults(&pt);
+            synth_dice_begin(dice);
+            if (want_ch >= 0)                    /* (DICE_CHAR: only throws of that character are measured) */
+                while (synth_dice_character() != want_ch)
+                    synth_dice_begin(dice);
             for (int p = 0; p < P_N; p++)
                 (void)synth_dice_param(&pt, p, dice);
             synth_dice_matrix(&pt, dice);
@@ -87,6 +95,17 @@ int main(int argc, char **argv)
                         hx2 = hx1, hx1 = x, hy2 = hy1, hy1 = y;
                         e_all += x * x;
                         e_hi += y * y;
+                        w_e += x * x;
+                        if (fabs(x) > peak)
+                            peak = fabs(x);
+                        if (++w_n == 220) {      /* a 5 ms window: a tick when it stands out of the last ~50 ms */
+                            if (w_e > 4.0 * avg + 1e-7 && armed)
+                                onsets++, armed = 0;
+                            else if (w_e < 2.0 * avg)
+                                armed = 1;
+                            avg += (w_e - avg) * 0.1;
+                            w_e = 0, w_n = 0;
+                        }
                     }
                 }
                 if (blk == 44100 / 256)
@@ -98,6 +117,8 @@ int main(int argc, char **argv)
             }
             bright[t] = (float)(e_all > 0 ? 100.0 * e_hi / e_all : 0.0);
             notes[t] = (float)(synth_fired - f0) / 4.0f;
+            ticks[t] = (float)onsets / 4.0f;
+            pk[t] = (float)(20.0 * log10(peak + 1e-9));
             pitch[t] = (float)(psum / (pn ? pn : 1));
             lvl[t] = (float)(10.0 * log10(e_all / (4.0 * 44100.0) + 1e-12));
             if (getenv("DICE_CSV")) {            /* each throw: its parameters, its matrix's main pulls, what it measured */
@@ -125,13 +146,17 @@ int main(int argc, char **argv)
         qsort(notes, throws, sizeof(float), cmpf);
         qsort(pitch, throws, sizeof(float), cmpf);
         qsort(lvl, throws, sizeof(float), cmpf);
+        qsort(ticks, throws, sizeof(float), cmpf);
+        qsort(pk, throws, sizeof(float), cmpf);
         printf("%3.0f BPM, %d throws: bright median %4.1f %% (90th %4.1f), shrill (>15 %%) %3d %%; notes/s median %4.1f "
                "(90th %4.1f), busy (>6/s) %3d %%; pitch median %4.1f (10th %4.1f, 90th %4.1f); rms median %5.1f dBFS\n",
                bpm, throws, bright[throws / 2], bright[throws * 9 / 10], 100 * shrill / throws, notes[throws / 2],
                notes[throws * 9 / 10], 100 * busy / throws, pitch[throws / 2], pitch[throws / 10], pitch[throws * 9 / 10],
                lvl[throws / 2]);
-        if (100 * shrill > 10 * throws || 100 * busy > 5 * throws)
-            fails++;
+        printf("         peak median %5.1f dBFS; ticks/s median %4.1f (10th %4.1f, 90th %4.1f)\n", pk[throws / 2], ticks[throws / 2], ticks[throws / 10],
+               ticks[throws * 9 / 10]);
+        if (want_ch != 1 && (100 * shrill > 10 * throws || 100 * busy > 5 * throws))
+            fails++;                             /* (TONAL's bounds; RADIO is busy and bright on purpose) */
     }
     printf(fails ? "FAIL: too shrill or too busy\n" : "ok\n");
     return fails != 0;
